@@ -40,24 +40,109 @@ A release management platform for detection engineering teams. Upload, version, 
 
 The platform **never executes `git commit` or `git push`**. It generates text instructions that the user copies and runs manually. Commit hashes are submitted back to the platform for verification and audit.
 
-## Quick Start (Local POC with SQLite)
+---
+
+## Running Locally (Step-by-Step)
+
+### Prerequisites
+
+- **Python 3.11+** (3.12 recommended)
+- **pip** (Python package manager)
+- **Node.js 18+** and **npm** (only if using the Next.js frontend)
+- **Git**
+
+### Option A: Quick Start with the POC Script (Recommended)
+
+This launches the FastAPI backend + Streamlit frontend using SQLite (no database setup needed).
 
 ```bash
-# 1. Install backend dependencies
-cd backend
+# 1. Clone the repository
+git clone https://github.com/cybereason-labs/itamar-h.git
+cd itamar-h
+git checkout Detection-Engineering-HUB
+
+# 2. Create a virtual environment (recommended)
+python -m venv venv
+source venv/bin/activate        # Linux / macOS
+# venv\Scripts\activate         # Windows
+
+# 3. Install all dependencies (backend + Streamlit frontend)
 pip install -r requirements.txt
 
-# 2. Seed demo data
+# 4. Seed the demo database (creates backend/poc.db with sample data)
+cd backend
 python seed.py
-
-# 3. Start backend + Streamlit frontend
 cd ..
+
+# 5. Launch both servers
+chmod +x run-poc.sh
 ./run-poc.sh
 ```
 
-This starts:
-- **Backend API** at `http://localhost:7000` (Swagger docs at `/docs`)
-- **Streamlit UI** at `http://localhost:8501`
+Once running, open your browser:
+
+| Service         | URL                          | Description                      |
+|----------------|------------------------------|----------------------------------|
+| **Frontend UI** | http://localhost:8501        | Streamlit detection release console |
+| **Backend API** | http://localhost:7000        | FastAPI REST API                  |
+| **API Docs**    | http://localhost:7000/docs   | Interactive Swagger documentation |
+
+Press `Ctrl+C` to stop both servers.
+
+### Option B: Run Backend and Streamlit Separately
+
+If you prefer to run services in separate terminals:
+
+**Terminal 1 — Backend:**
+```bash
+source venv/bin/activate
+cd backend
+pip install -r requirements.txt
+python seed.py                    # First time only
+uvicorn app.main:app --port 7000 --reload
+```
+
+**Terminal 2 — Streamlit Frontend:**
+```bash
+source venv/bin/activate
+cd frontend_streamlit
+streamlit run app.py --server.port 8501 --server.headless true
+```
+
+### Option C: Next.js Frontend + Backend (Full Stack)
+
+For the full React-based UI instead of Streamlit:
+
+**Terminal 1 — Backend:**
+```bash
+source venv/bin/activate
+cd backend
+uvicorn app.main:app --port 8000 --reload
+```
+
+**Terminal 2 — Next.js Frontend:**
+```bash
+cd frontend
+npm install
+cp .env.local.example .env.local  # Sets NEXT_PUBLIC_API_URL=http://localhost:8000
+npm run dev
+```
+
+Then open http://localhost:3000.
+
+### Option D: Docker Compose (PostgreSQL)
+
+Runs the full stack with PostgreSQL — no local Python/Node install needed.
+
+```bash
+docker-compose up --build
+```
+
+| Service      | URL                    |
+|-------------|------------------------|
+| Frontend    | http://localhost:3000   |
+| Backend API | http://localhost:8000   |
+| PostgreSQL  | localhost:5432          |
 
 ### Demo Credentials
 
@@ -67,19 +152,13 @@ This starts:
 | `researcher`| `researcher123` | Researcher | Prepare releases, confirm publish |
 | `viewer`    | `viewer123`     | Viewer     | Read-only                         |
 
-### Sample Rule Files
+### Sample Rule Files for Upload
 
-Upload these from the `demo/` directory to test the full workflow:
+Test the full workflow by uploading these from the `demo/` directory:
 - `demo/sample_rules.json` — 3 JSON detection rules (registry modification, encoded PowerShell, scheduled tasks)
 - `demo/sample_rules.yar` — 2 YARA rules (Cobalt Strike beacon, suspicious macro)
 
-## Docker Compose (PostgreSQL)
-
-```bash
-docker-compose up --build
-```
-
-This starts PostgreSQL, the FastAPI backend (port 8000), and the Next.js frontend (port 3000).
+---
 
 ## Project Structure
 
@@ -132,6 +211,7 @@ This starts PostgreSQL, the FastAPI backend (port 8000), and the Next.js fronten
 ├── demo/                       # Sample detection rule files
 │   ├── sample_rules.json
 │   └── sample_rules.yar
+├── requirements.txt            # Root-level deps (backend + Streamlit + tests)
 ├── docker-compose.yml          # Full-stack Docker setup
 ├── run-poc.sh                  # Local POC launcher (SQLite)
 └── .gitignore

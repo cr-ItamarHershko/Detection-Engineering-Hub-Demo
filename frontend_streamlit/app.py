@@ -518,12 +518,14 @@ section[data-testid="stSidebar"] .stButton > button:hover {
     gap: 12px;
     box-shadow: 0 1px 4px rgba(22,163,74,0.06);
 }
+.success-banner { color: var(--text-primary); }
 .success-banner b { color: var(--green-accent); }
 .confirm-card {
     background: rgba(22,163,74,0.03);
     border: 1px solid rgba(22,163,74,0.12);
     border-radius: var(--radius-card);
     padding: 16px 20px;
+    color: var(--text-primary);
 }
 
 /* ===== Needs Attention ===== */
@@ -1635,15 +1637,47 @@ header { visibility: hidden; }
 }
 
 /* ===== Streamlit Widget Overrides for Light Theme ===== */
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] .stMarkdown p {
+
+/* --- Global text inheritance — force dark text on light backgrounds --- */
+.stApp, .main, .block-container,
+[data-testid="stAppViewContainer"],
+[data-testid="stVerticalBlock"],
+[data-testid="stHorizontalBlock"] {
+    color: var(--text-primary) !important;
+}
+.stMarkdown p, .stMarkdown li, .stMarkdown span,
+.stMarkdown td, .stMarkdown th {
     color: var(--text-secondary) !important;
 }
-.stMarkdown p, .stMarkdown li {
-    color: var(--text-secondary);
+.stMarkdown h1, .stMarkdown h2, .stMarkdown h3,
+.stMarkdown h4, .stMarkdown h5, .stMarkdown h6 {
+    color: var(--text-primary) !important;
 }
+.stMarkdown a { color: var(--purple-accent) !important; }
+.stMarkdown code {
+    color: var(--text-primary) !important;
+    background: var(--bg-elevated) !important;
+}
+.stMarkdown pre {
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+}
+.stMarkdown pre code {
+    background: transparent !important;
+}
+
+/* --- Sidebar text --- */
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] .stMarkdown p,
+[data-testid="stSidebar"] .stMarkdown span {
+    color: var(--text-secondary) !important;
+}
+
+/* --- Widget labels — all input types --- */
 [data-testid="stWidgetLabel"] label,
-[data-testid="stWidgetLabel"] p {
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] span {
     color: var(--text-secondary) !important;
     font-size: 0.82rem !important;
     font-weight: 500 !important;
@@ -1655,40 +1689,295 @@ header { visibility: hidden; }
 [data-testid="stFileUploader"] label,
 [data-testid="stMultiSelect"] label,
 [data-testid="stCheckbox"] label,
-[data-testid="stRadio"] label {
+[data-testid="stRadio"] label,
+[data-testid="stDateInput"] label,
+[data-testid="stTimeInput"] label,
+[data-testid="stSlider"] label,
+[data-testid="stColorPicker"] label {
     color: var(--text-secondary) !important;
 }
+
+/* --- Helper / caption / small text --- */
+.stCaption, [data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+[data-testid="stCaptionContainer"] span,
+div[data-testid="stMarkdownContainer"] small,
+.st-emotion-cache-ue6h4q, .st-emotion-cache-1inwz65 {
+    color: var(--text-dim) !important;
+}
+/* Streamlit help text under widgets */
+[data-testid="stWidgetLabel"] + div small,
+div.stTooltipIcon span,
+[data-baseweb="tooltip"] div {
+    color: var(--text-muted) !important;
+}
+
+/* --- Selectbox — selected value, dropdown items --- */
+[data-testid="stSelectbox"] > div > div {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+    color: var(--text-primary) !important;
+}
+[data-testid="stSelectbox"] [data-baseweb="select"] span,
+[data-testid="stSelectbox"] [data-baseweb="select"] div[role="combobox"],
+[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+/* Dropdown menu items */
+[data-baseweb="popover"] li,
+[data-baseweb="popover"] div[role="option"],
+[data-baseweb="popover"] ul li,
+[data-baseweb="menu"] li,
+[data-baseweb="menu"] div[role="option"] {
+    color: var(--text-primary) !important;
+    background: var(--bg-surface) !important;
+}
+[data-baseweb="popover"] li:hover,
+[data-baseweb="popover"] div[role="option"]:hover,
+[data-baseweb="menu"] li:hover,
+[data-baseweb="menu"] div[role="option"]:hover {
+    background: var(--bg-elevated) !important;
+}
+[data-baseweb="popover"],
+[data-baseweb="menu"] {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+    box-shadow: var(--shadow-elevated) !important;
+}
+/* Selectbox placeholder */
+[data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder {
+    color: var(--text-dim) !important;
+    -webkit-text-fill-color: var(--text-dim) !important;
+}
+
+/* --- MultiSelect — tags, values, input --- */
+[data-testid="stMultiSelect"] [data-baseweb="select"] {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+}
+[data-testid="stMultiSelect"] [data-baseweb="select"] span,
+[data-testid="stMultiSelect"] [data-baseweb="tag"] span {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+[data-testid="stMultiSelect"] [data-baseweb="tag"] {
+    background: var(--purple-bg) !important;
+    border: 1px solid var(--purple-border) !important;
+    border-radius: var(--radius-badge) !important;
+}
+[data-testid="stMultiSelect"] [data-baseweb="tag"] span {
+    color: var(--purple-accent) !important;
+    -webkit-text-fill-color: var(--purple-accent) !important;
+}
+
+/* --- Radio buttons --- */
+[data-testid="stRadio"] div[role="radiogroup"] label span,
+[data-testid="stRadio"] div[role="radiogroup"] label p {
+    color: var(--text-primary) !important;
+}
+
+/* --- Checkbox --- */
+[data-testid="stCheckbox"] label span,
+[data-testid="stCheckbox"] label p {
+    color: var(--text-primary) !important;
+}
+[data-testid="stCheckbox"] label span[data-baseweb="checkbox"] {
+    border-color: var(--border-strong) !important;
+}
+
+/* --- File uploader --- */
 [data-testid="stFileUploader"] section {
     background: var(--bg-surface) !important;
     border-color: var(--border-default) !important;
     border-radius: var(--radius-card) !important;
 }
+[data-testid="stFileUploader"] section span,
+[data-testid="stFileUploader"] section p,
+[data-testid="stFileUploader"] section div,
+[data-testid="stFileUploader"] section small {
+    color: var(--text-secondary) !important;
+}
+[data-testid="stFileUploader"] button {
+    color: var(--purple-accent) !important;
+    border-color: var(--purple-border) !important;
+}
+/* Uploaded file name and metadata */
+[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"],
+[data-testid="stFileUploader"] .uploadedFileName,
+[data-testid="stFileUploader"] div[data-testid="stMarkdownContainer"] span {
+    color: var(--text-primary) !important;
+}
+
+/* --- TextArea --- */
 [data-testid="stTextArea"] textarea {
     background: var(--bg-surface) !important;
     border-color: var(--border-default) !important;
     border-radius: var(--radius-card) !important;
     color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
     font-family: 'JetBrains Mono', monospace;
 }
 [data-testid="stTextArea"] textarea:focus {
     border-color: var(--purple-border) !important;
     box-shadow: 0 0 0 3px rgba(124,58,237,0.08) !important;
 }
-/* Expander styling */
+[data-testid="stTextArea"] textarea::placeholder {
+    color: var(--text-dim) !important;
+    -webkit-text-fill-color: var(--text-dim) !important;
+}
+
+/* --- NumberInput --- */
+[data-testid="stNumberInput"] input {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+[data-testid="stNumberInput"] button {
+    color: var(--text-secondary) !important;
+    border-color: var(--border-default) !important;
+}
+
+/* --- DateInput / TimeInput --- */
+[data-testid="stDateInput"] input,
+[data-testid="stTimeInput"] input {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    background: var(--bg-surface) !important;
+}
+
+/* --- Slider value label --- */
+[data-testid="stSlider"] div[data-testid="stTickBarMin"],
+[data-testid="stSlider"] div[data-testid="stTickBarMax"],
+[data-testid="stSlider"] div[data-baseweb="slider"] div {
+    color: var(--text-secondary) !important;
+}
+
+/* --- Expander --- */
 [data-testid="stExpander"] {
     background: var(--bg-surface) !important;
     border: 1px solid var(--border-default) !important;
     border-radius: var(--radius-card) !important;
 }
-[data-testid="stExpander"] summary {
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary span,
+[data-testid="stExpander"] [data-testid="stMarkdownContainer"] {
     color: var(--text-primary) !important;
     font-weight: 600 !important;
 }
-/* Alert / info / warning boxes */
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] p,
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] span {
+    color: var(--text-secondary) !important;
+    font-weight: 400 !important;
+}
+
+/* --- Tabs text --- */
+.stTabs [data-baseweb="tab"] {
+    color: var(--text-muted) !important;
+}
+.stTabs [aria-selected="true"] {
+    color: var(--purple-accent) !important;
+}
+
+/* --- Alert / info / warning / success boxes --- */
 [data-testid="stAlert"] {
     border-radius: var(--radius-card) !important;
 }
-/* Config section header override removed — handled in main CSS */
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span {
+    color: var(--text-primary) !important;
+}
+
+/* --- Toast / notification text --- */
+[data-testid="stToast"] div,
+[data-testid="stToast"] p {
+    color: var(--text-primary) !important;
+}
+
+/* --- Dataframe / table widget text --- */
+[data-testid="stDataFrame"] th,
+[data-testid="stDataFrame"] td,
+[data-testid="stTable"] th,
+[data-testid="stTable"] td {
+    color: var(--text-primary) !important;
+}
+[data-testid="stDataFrame"] th,
+[data-testid="stTable"] th {
+    background: #F4F5F7 !important;
+    color: var(--text-secondary) !important;
+    font-weight: 700 !important;
+}
+
+/* --- Secondary / ghost buttons text (exclude sidebar nav) --- */
+.main button[data-testid="baseButton-secondary"],
+.main .stButton > button:not([kind="primary"]):not([data-testid="baseButton-primary"]) {
+    color: var(--text-secondary) !important;
+    border-color: var(--border-default) !important;
+    background: var(--bg-surface) !important;
+}
+.main button[data-testid="baseButton-secondary"]:hover,
+.main .stButton > button:not([kind="primary"]):not([data-testid="baseButton-primary"]):hover {
+    color: var(--purple-accent) !important;
+    border-color: var(--purple-border) !important;
+    background: var(--purple-bg) !important;
+}
+
+/* --- Disabled state --- */
+button:disabled, input:disabled, textarea:disabled,
+[data-testid="stSelectbox"][aria-disabled="true"] div {
+    color: var(--text-dim) !important;
+    -webkit-text-fill-color: var(--text-dim) !important;
+    opacity: 0.6;
+}
+
+/* --- Download button text --- */
+[data-testid="stDownloadButton"] button {
+    color: var(--text-secondary) !important;
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+}
+[data-testid="stDownloadButton"] button:hover {
+    color: var(--purple-accent) !important;
+    border-color: var(--purple-border) !important;
+}
+
+/* --- Spinner text --- */
+[data-testid="stSpinner"] div,
+[data-testid="stSpinner"] span {
+    color: var(--text-muted) !important;
+}
+
+/* --- Status widget text --- */
+[data-testid="stStatusWidget"] div,
+[data-testid="stStatusWidget"] span,
+[data-testid="stStatusWidget"] p {
+    color: var(--text-secondary) !important;
+}
+
+/* --- Empty state text (st.empty, st.write with no data) --- */
+.element-container .stMarkdown:empty + div,
+[data-testid="stMarkdownContainer"] p:only-child {
+    color: var(--text-secondary);
+}
+
+/* --- JSON viewer text --- */
+[data-testid="stJson"] {
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+}
+[data-testid="stJson"] span {
+    color: var(--text-primary) !important;
+}
+
+/* --- Metric delta text --- */
+[data-testid="stMetricDelta"] {
+    color: var(--text-secondary) !important;
+}
 </style>
 
 <script>
