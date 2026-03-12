@@ -1,0 +1,3709 @@
+"""
+Detection Engineering Hub — Streamlit Frontend v3
+Professional grey + purple enterprise release console for detection rule packages.
+Talks to the FastAPI backend at http://localhost:7000
+
+Design system: Light grey canvas, white panels, purple accent, enterprise-grade styling.
+"""
+
+import requests
+import streamlit as st
+from datetime import datetime
+
+API = "http://localhost:7000"
+
+# ---------------------------------------------------------------------------
+# Design System CSS — Professional Grey + Purple
+# ---------------------------------------------------------------------------
+
+CUSTOM_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+/* ===== Foundation — Professional Grey + Purple ===== */
+:root {
+    --bg-void: #F0F1F3;
+    --bg-deepest: #E8E9EC;
+    --bg-base: #EDEEF0;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F7F7F8;
+    --bg-card: #FFFFFF;
+    --border-subtle: rgba(0,0,0,0.05);
+    --border-default: rgba(0,0,0,0.09);
+    --border-strong: rgba(0,0,0,0.15);
+    --border-neon: rgba(124,58,237,0.25);
+    --text-primary: #1E293B;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --text-dim: #94A3B8;
+    --green-accent: #16A34A;
+    --green-glow: rgba(22,163,74,0.08);
+    --green-neon: none;
+    --amber-accent: #D97706;
+    --amber-glow: rgba(217,119,6,0.06);
+    --amber-neon: none;
+    --orange-accent: #EA580C;
+    --orange-glow: rgba(234,88,12,0.06);
+    --red-accent: #DC2626;
+    --red-glow: rgba(220,38,38,0.06);
+    --red-neon: none;
+    --indigo-accent: #7C3AED;
+    --indigo-glow: rgba(124,58,237,0.06);
+    --cyan-accent: #7C3AED;
+    --purple-accent: #7C3AED;
+    --purple-soft: #8B5CF6;
+    --purple-bg: rgba(124,58,237,0.06);
+    --purple-border: rgba(124,58,237,0.18);
+    --radius-sharp: 6px;
+    --radius-card: 8px;
+    --shadow-card: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03);
+    --shadow-elevated: 0 4px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, h5, h6 {
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+code, pre, .mono {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* ===== Page Shell — Clean light grey canvas ===== */
+.stApp {
+    background: var(--bg-void) !important;
+}
+.main .block-container {
+    padding-top: 2rem !important;
+    max-width: 1200px !important;
+}
+
+/* ===== Sidebar — Clean nav rail ===== */
+section[data-testid="stSidebar"] {
+    background: #FFFFFF !important;
+    border-right: 1px solid var(--border-default) !important;
+}
+section[data-testid="stSidebar"] > div:first-child {
+    padding-top: 1.25rem;
+}
+section[data-testid="stSidebar"] .stButton > button {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    text-align: left;
+    border-radius: var(--radius-sharp);
+    transition: all 0.15s ease;
+    font-weight: 500;
+    font-size: 0.875rem;
+    padding: 0.5rem 0.75rem;
+}
+section[data-testid="stSidebar"] .stButton > button:hover {
+    background: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: var(--purple-accent);
+}
+
+/* ===== Page Header ===== */
+.page-header {
+    margin-bottom: 1.75rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-default);
+}
+.page-header h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+    letter-spacing: -0.025em;
+}
+.page-header-sub {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-top: 3px;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.01em;
+}
+
+/* ===== Badges — Clean enterprise pills ===== */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    vertical-align: middle;
+    border: 1px solid transparent;
+    text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+}
+.badge svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+.badge-published {
+    background: rgba(22,163,74,0.08);
+    color: #15803D;
+    border-color: rgba(22,163,74,0.2);
+}
+.badge-pending {
+    background: rgba(217,119,6,0.08);
+    color: #B45309;
+    border-color: rgba(217,119,6,0.2);
+}
+.badge-draft {
+    background: rgba(100,116,139,0.08);
+    color: #64748B;
+    border-color: rgba(100,116,139,0.15);
+}
+.badge-failed {
+    background: rgba(220,38,38,0.08);
+    color: #DC2626;
+    border-color: rgba(220,38,38,0.2);
+}
+.badge-hotfix {
+    background: rgba(234,88,12,0.08);
+    color: #C2410C;
+    border-color: rgba(234,88,12,0.2);
+}
+.badge-sprint {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    border-color: var(--purple-border);
+}
+.badge-role {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    border-color: var(--purple-border);
+    font-size: 0.6rem;
+    padding: 2px 8px;
+}
+
+/* ===== Metric Cards — Clean enterprise stats ===== */
+.cyber-metric {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 20px 22px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+}
+.cyber-metric::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--metric-color, var(--border-default));
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.cyber-metric:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-elevated);
+}
+.cyber-metric-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    margin-bottom: 6px;
+}
+.cyber-metric-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.cyber-metric-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.dot-green  { background: var(--green-accent); }
+.dot-amber  { background: var(--amber-accent); }
+.dot-red    { background: var(--red-accent); }
+.dot-indigo { background: var(--indigo-accent); }
+.dot-orange { background: var(--orange-accent); }
+
+/* Fallback for st.metric (used in detail pages) */
+[data-testid="stMetric"] {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 16px 18px;
+    transition: border-color 0.2s ease;
+}
+[data-testid="stMetric"]:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-card);
+}
+[data-testid="stMetricLabel"] {
+    color: var(--text-muted) !important;
+    font-size: 0.68rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+}
+[data-testid="stMetricValue"] {
+    font-family: 'JetBrains Mono', monospace !important;
+    font-weight: 700 !important;
+    font-size: 1.4rem !important;
+    letter-spacing: -0.02em;
+}
+
+/* ===== Section Label ===== */
+.sec {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin: 28px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-default);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+}
+.sec:first-child { margin-top: 8px; }
+.sec::before {
+    content: '';
+    width: 3px;
+    height: 12px;
+    background: var(--purple-accent);
+    border-radius: 2px;
+}
+
+/* ===== Cards — Clean solid panels ===== */
+.card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 14px 18px;
+    margin-bottom: 6px;
+    transition: all 0.15s ease;
+    cursor: default;
+    box-shadow: var(--shadow-card);
+}
+.card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-elevated);
+}
+.card-accent-pending { border-left: 2px solid var(--amber-accent); }
+.card-accent-published { border-left: 2px solid var(--green-accent); }
+.card-accent-hotfix { border-left: 2px solid var(--orange-accent); }
+.card-accent-failed { border-left: 2px solid var(--red-accent); }
+
+/* ===== Stepper — Clean connected steps ===== */
+.stepper {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: 12px 0 24px;
+    padding: 16px 28px;
+    background: var(--bg-surface);
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-card);
+}
+.step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    white-space: nowrap;
+    font-family: 'JetBrains Mono', monospace;
+}
+.step-done     { color: var(--green-accent); }
+.step-active   { color: var(--purple-accent); font-weight: 700; }
+.step-upcoming { color: var(--text-dim); }
+.step-sep {
+    flex: 1;
+    height: 2px;
+    margin: 0 12px;
+    min-width: 20px;
+    position: relative;
+}
+.step-sep::before {
+    content: '';
+    position: absolute;
+    right: -6px; top: 50%;
+    transform: translateY(-50%);
+    border: 4px solid transparent;
+    border-left: 5px solid;
+    border-left-color: inherit;
+}
+.step-sep-done     { background: var(--green-accent); opacity: 0.5; }
+.step-sep-done::before { border-left-color: rgba(22,163,74,0.5); }
+.step-sep-active   { background: linear-gradient(90deg, var(--green-accent) 0%, var(--text-dim) 100%); opacity: 0.4; }
+.step-sep-active::before { border-left-color: rgba(100,116,139,0.4); }
+.step-sep-upcoming { background: var(--text-dim); opacity: 0.15; }
+.step-sep-upcoming::before { border-left-color: rgba(148,163,184,0.15); }
+.step-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+}
+.step-icon-done {
+    background: rgba(22,163,74,0.1);
+    color: var(--green-accent);
+    border: 2px solid rgba(22,163,74,0.3);
+}
+.step-icon-active {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    border: 2px solid var(--purple-border);
+}
+.step-icon-upcoming {
+    background: var(--bg-elevated);
+    color: var(--text-dim);
+    border: 1.5px solid var(--border-default);
+}
+
+/* ===== Rule Items ===== */
+.rule-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sharp);
+    padding: 10px 16px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 0.15s ease;
+}
+.rule-item:hover { border-color: var(--border-default); }
+.rule-name { font-weight: 600; color: var(--text-primary); font-size: 0.85rem; }
+.rule-fmt {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    border: 1px solid var(--purple-border);
+}
+.change-added    { color: var(--green-accent); font-weight: 700; min-width: 14px; text-align: center; }
+.change-modified { color: var(--amber-accent); font-weight: 700; min-width: 14px; text-align: center; }
+.change-removed  { color: var(--red-accent); font-weight: 700; min-width: 14px; text-align: center; }
+.change-none     { color: var(--text-dim); min-width: 14px; text-align: center; }
+
+/* ===== Diff Chips ===== */
+.diff-summary {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 8px 0 16px;
+}
+.diff-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 14px;
+    border-radius: var(--radius-sharp);
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    font-family: 'JetBrains Mono', monospace;
+}
+.diff-added    { background: rgba(22,163,74,0.07); color: var(--green-accent); border-color: rgba(22,163,74,0.18); }
+.diff-modified { background: rgba(217,119,6,0.07); color: var(--amber-accent); border-color: rgba(217,119,6,0.18); }
+.diff-removed  { background: rgba(220,38,38,0.07); color: var(--red-accent); border-color: rgba(220,38,38,0.18); }
+.diff-unchanged { background: rgba(100,116,139,0.05); color: var(--text-dim); border-color: rgba(100,116,139,0.1); }
+
+/* ===== Trust Boundary Banner ===== */
+.trust-banner {
+    background: rgba(217,119,6,0.04);
+    border: 1px solid rgba(217,119,6,0.15);
+    border-left: 3px solid var(--amber-accent);
+    border-radius: var(--radius-card);
+    padding: 14px 18px;
+    color: #92400E;
+    font-size: 0.82rem;
+    font-weight: 500;
+    margin: 8px 0 20px;
+    line-height: 1.6;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+.trust-banner b { color: #B45309; }
+.trust-icon { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; }
+
+/* ===== Code/Command Panel — Professional code block ===== */
+.cmd-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    margin: 8px 0 16px;
+    box-shadow: var(--shadow-card);
+}
+.cmd-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border-default);
+    background: var(--bg-elevated);
+}
+.cmd-panel-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'JetBrains Mono', monospace;
+}
+.cmd-panel-lang {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.62rem;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+}
+.cmd-panel-body {
+    padding: 14px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.7;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-all;
+    background: #F8F9FB;
+}
+
+/* ===== Success / Confirm Banners ===== */
+.success-banner {
+    background: rgba(34,197,94,0.04);
+    border: 1px solid rgba(34,197,94,0.15);
+    border-left: 2px solid var(--green-accent);
+    border-radius: var(--radius-card);
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+.success-banner b { color: var(--green-accent); }
+.confirm-card {
+    background: rgba(22,163,74,0.03);
+    border: 1px solid rgba(22,163,74,0.12);
+    border-radius: var(--radius-card);
+    padding: 16px 20px;
+}
+
+/* ===== Needs Attention ===== */
+.attention-card {
+    background: rgba(234,179,8,0.02);
+    border: 1px solid rgba(234,179,8,0.10);
+    border-left: 2px solid var(--amber-accent);
+    border-radius: var(--radius-card);
+    padding: 14px 18px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all 0.15s ease;
+}
+.attention-card:hover {
+    background: rgba(217,119,6,0.04);
+}
+
+/* ===== Audit Row ===== */
+.audit-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.78rem;
+}
+.audit-tag {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    white-space: nowrap;
+    font-family: 'JetBrains Mono', monospace;
+    border: 1px solid var(--purple-border);
+}
+.audit-who  { color: var(--text-primary); font-weight: 500; }
+.audit-what { color: var(--text-secondary); }
+.audit-when { color: var(--text-dim); font-size: 0.7rem; margin-left: auto; white-space: nowrap; font-family: 'JetBrains Mono', monospace; }
+
+/* ===== Compare Console ===== */
+.cmp-header {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+}
+.cmp-header::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.cmp-header.cmp-baseline::before { background: var(--purple-accent); }
+.cmp-header.cmp-target::before { background: var(--green-accent); }
+.cmp-label {
+    font-size: 0.62rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 8px;
+}
+.cmp-baseline .cmp-label { color: var(--purple-accent); }
+.cmp-target .cmp-label { color: var(--green-accent); }
+.cmp-version {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.03em;
+    font-family: 'JetBrains Mono', monospace;
+}
+.cmp-meta {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.cmp-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.cmp-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--purple-accent);
+    font-size: 1.4rem;
+    padding: 0 4px;
+    opacity: 0.7;
+    font-family: 'JetBrains Mono', monospace;
+}
+.cmp-summary-bar {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 14px 20px;
+    font-size: 0.78rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.cmp-summary-bar .sum-icon {
+    color: var(--purple-accent);
+    font-size: 0.7rem;
+    opacity: 0.7;
+}
+/* Diff section panels */
+.diff-section {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+.diff-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.diff-section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.diff-section.section-added .diff-section-title { color: var(--green-accent); }
+.diff-section.section-modified .diff-section-title { color: var(--amber-accent); }
+.diff-section.section-removed .diff-section-title { color: var(--red-accent); }
+.diff-section-count {
+    font-size: 0.7rem;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 2px 10px;
+    border-radius: var(--radius-sharp);
+    font-weight: 600;
+}
+.section-added .diff-section-count {
+    background: rgba(22,163,74,0.08);
+    color: var(--green-accent);
+    border: 1px solid rgba(22,163,74,0.18);
+}
+.section-modified .diff-section-count {
+    background: rgba(217,119,6,0.08);
+    color: var(--amber-accent);
+    border: 1px solid rgba(217,119,6,0.18);
+}
+.section-removed .diff-section-count {
+    background: rgba(220,38,38,0.08);
+    color: var(--red-accent);
+    border: 1px solid rgba(220,38,38,0.18);
+}
+.diff-section-body { padding: 4px 8px; }
+.diff-rule {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sharp);
+    transition: background 0.12s ease;
+}
+.diff-rule:hover { background: var(--bg-elevated); }
+.diff-rule-indicator {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sharp);
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-family: 'JetBrains Mono', monospace;
+    flex-shrink: 0;
+}
+.diff-rule.rule-added .diff-rule-indicator {
+    background: rgba(22,163,74,0.08);
+    color: var(--green-accent);
+    border: 1px solid rgba(22,163,74,0.2);
+}
+.diff-rule.rule-modified .diff-rule-indicator {
+    background: rgba(217,119,6,0.08);
+    color: var(--amber-accent);
+    border: 1px solid rgba(217,119,6,0.2);
+}
+.diff-rule.rule-removed .diff-rule-indicator {
+    background: rgba(220,38,38,0.08);
+    color: var(--red-accent);
+    border: 1px solid rgba(220,38,38,0.2);
+}
+.diff-rule-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.diff-rule-detail {
+    font-size: 0.68rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    flex-shrink: 0;
+}
+.diff-rule-hash {
+    font-size: 0.62rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    opacity: 0.6;
+}
+/* Diff stat chips */
+.diff-stats {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.diff-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 16px;
+    border-radius: var(--radius-sharp);
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+}
+.diff-stat-chip.stat-added {
+    background: rgba(22,163,74,0.07);
+    color: var(--green-accent);
+    border: 1px solid rgba(22,163,74,0.18);
+}
+.diff-stat-chip.stat-modified {
+    background: rgba(217,119,6,0.07);
+    color: var(--amber-accent);
+    border: 1px solid rgba(217,119,6,0.18);
+}
+.diff-stat-chip.stat-removed {
+    background: rgba(220,38,38,0.07);
+    color: var(--red-accent);
+    border: 1px solid rgba(220,38,38,0.18);
+}
+
+/* ===== Empty State ===== */
+.empty-state {
+    text-align: center;
+    padding: 56px 24px;
+    color: var(--text-dim);
+}
+.empty-state-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    font-family: 'JetBrains Mono', monospace;
+}
+.empty-state-sub { font-size: 0.8rem; color: var(--text-dim); }
+
+/* ===== Login Page ===== */
+.login-shell {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 32px;
+    max-width: 400px;
+    margin: 0 auto;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-elevated);
+}
+.login-shell::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--purple-accent);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.login-brand {
+    text-align: center;
+    margin-bottom: 24px;
+}
+.login-brand h3 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+    letter-spacing: -0.02em;
+}
+.login-brand-sub {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+    font-family: 'JetBrains Mono', monospace;
+}
+.login-shield {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px; height: 48px;
+    border-radius: var(--radius-card);
+    background: var(--purple-bg);
+    border: 1px solid var(--purple-border);
+    margin-bottom: 12px;
+}
+
+/* ===== Detail Header ===== */
+.detail-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 4px;
+}
+.detail-version {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.03em;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* ===== Sidebar Branding ===== */
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0 16px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.sidebar-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px; height: 42px;
+    border-radius: var(--radius-card);
+    background: var(--purple-bg);
+    border: 1px solid var(--purple-border);
+    flex-shrink: 0;
+}
+.sidebar-logo svg { width: 24px; height: 24px; }
+.sidebar-brand-name {
+    font-size: 1.0rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+}
+.sidebar-brand-sub {
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.02em;
+}
+
+/* ===== User pill ===== */
+.user-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    margin-bottom: 12px;
+}
+.user-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; height: 28px;
+    border-radius: var(--radius-sharp);
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    font-weight: 700;
+    font-size: 0.72rem;
+    flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace;
+}
+.user-name { font-weight: 600; font-size: 0.82rem; color: var(--text-primary); }
+
+/* ===== Nav active indicator ===== */
+.nav-active {
+    background: var(--purple-accent) !important;
+    border-color: var(--purple-accent) !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    border-radius: var(--radius-sharp) !important;
+}
+
+/* ===== Tabs ===== */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 0;
+    border-bottom: 1px solid var(--border-default);
+}
+.stTabs [data-baseweb="tab"] {
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 10px 20px;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.02em;
+}
+.stTabs [aria-selected="true"] {
+    color: var(--purple-accent) !important;
+    font-weight: 600;
+}
+.stTabs [data-baseweb="tab-highlight"] {
+    background-color: var(--purple-accent) !important;
+}
+
+/* ===== Selectbox / Input upgrades ===== */
+[data-testid="stSelectbox"] > div > div {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+}
+[data-testid="stTextInput"] > div > div > input {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+    font-family: 'JetBrains Mono', monospace;
+}
+[data-testid="stTextInput"] > div > div > input:focus {
+    border-color: var(--purple-border) !important;
+    box-shadow: 0 0 0 3px rgba(124,58,237,0.08) !important;
+}
+
+/* ===== Buttons — Purple primary ===== */
+.stButton > button[kind="primary"],
+button[data-testid="stFormSubmitButton"],
+[data-testid="stFormSubmitButton"] > button {
+    border-radius: var(--radius-card) !important;
+}
+button[data-testid="baseButton-primary"],
+[data-testid="stFormSubmitButton"] > button,
+.stButton > button[kind="primary"] {
+    background: var(--purple-accent) !important;
+    border: 1px solid var(--purple-accent) !important;
+    color: #FFFFFF !important;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    transition: all 0.15s ease;
+}
+button[data-testid="baseButton-primary"]:hover,
+[data-testid="stFormSubmitButton"] > button:hover,
+.stButton > button[kind="primary"]:hover {
+    background: #6D28D9 !important;
+    border-color: #6D28D9 !important;
+    box-shadow: var(--shadow-elevated) !important;
+}
+
+/* ===== Input text color — ensure visibility on light bg ===== */
+[data-testid="stTextInput"] input,
+[data-testid="stTextInput"] > div > div > input,
+[data-testid="stNumberInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stSelectbox"] input,
+[data-testid="stMultiSelect"] input {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+/* Password field */
+input[type="password"] {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+/* Placeholder text */
+[data-testid="stTextInput"] input::placeholder,
+input[type="password"]::placeholder,
+[data-testid="stTextArea"] textarea::placeholder {
+    color: var(--text-dim) !important;
+    -webkit-text-fill-color: var(--text-dim) !important;
+    opacity: 1 !important;
+}
+
+/* ===== Metadata Grid (Nano Banana ref) ===== */
+.meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+.meta-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.meta-row:last-child { border-bottom: none; }
+.meta-key {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+.meta-val {
+    font-size: 0.78rem;
+    color: var(--text-primary);
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* ===== Approval Chain (Nano Banana ref) ===== */
+.approval-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    margin-bottom: 6px;
+}
+.approval-label {
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    font-weight: 500;
+}
+.approval-status {
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* ===== Data Table (Nano Banana ref) ===== */
+.data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+.data-table thead th {
+    padding: 10px 16px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: 'JetBrains Mono', monospace;
+    text-align: left;
+    border-bottom: 1px solid var(--border-default);
+    background: #F8F9FB;
+}
+.data-table tbody tr {
+    transition: background 0.1s ease;
+}
+.data-table tbody tr:hover {
+    background: var(--bg-elevated);
+}
+.data-table tbody td {
+    padding: 10px 16px;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-subtle);
+}
+.data-table tbody tr:last-child td {
+    border-bottom: none;
+}
+.progress-bar-bg {
+    width: 80px;
+    height: 4px;
+    background: rgba(148,163,184,0.08);
+    border-radius: 2px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+}
+.progress-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--purple-accent);
+}
+
+/* ===== Hide Streamlit chrome ===== */
+#MainMenu { visibility: hidden; }
+footer { visibility: hidden; }
+header { visibility: hidden; }
+
+/* ===== Scrollbar — Subtle grey ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.2); }
+
+/* ===== Metric Cards v2 — Clean accent bar ===== */
+.cyber-metric {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 22px 24px 18px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+}
+.cyber-metric::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--metric-color, var(--border-default));
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.cyber-metric::after {
+    display: none;
+}
+
+/* ===== Dashboard Release Table ===== */
+.release-table-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sharp);
+    margin-bottom: 4px;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+.release-table-row:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-card);
+}
+.release-table-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: 'JetBrains Mono', monospace;
+    border-bottom: 1px solid var(--border-default);
+    margin-bottom: 4px;
+}
+
+/* ===== Admin Config Panels ===== */
+.config-section {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-card);
+}
+.config-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    background: rgba(148,163,184,0.02);
+    border-bottom: 1px solid var(--border-subtle);
+}
+.config-section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.config-section-count {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    background: rgba(148,163,184,0.06);
+    padding: 2px 8px;
+    border-radius: var(--radius-sharp);
+}
+.config-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background 0.1s ease;
+}
+.config-item:last-child { border-bottom: none; }
+.config-item:hover { background: var(--bg-elevated); }
+.config-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; height: 36px;
+    border-radius: var(--radius-card);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+}
+.config-icon-engine {
+    background: rgba(22,163,74,0.08);
+    color: var(--green-accent);
+    border: 1px solid rgba(22,163,74,0.15);
+}
+.config-icon-repo {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    border: 1px solid var(--purple-border);
+}
+.config-name {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+}
+.config-desc {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+.config-tags { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+
+/* ===== Attention Card v2 ===== */
+.attention-card-v2 {
+    background: var(--bg-surface);
+    border: 1px solid rgba(234,179,8,0.12);
+    border-left: 3px solid var(--amber-accent);
+    border-radius: var(--radius-card);
+    padding: 16px 20px;
+    margin-bottom: 8px;
+    transition: all 0.15s ease;
+}
+.attention-card-v2:hover {
+    background: rgba(217,119,6,0.03);
+    border-color: rgba(217,119,6,0.2);
+}
+.attention-card-v2-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+.attention-card-v2-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+/* ===== Activity Strip v2 ===== */
+.activity-item-v2 {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sharp);
+    margin-bottom: 4px;
+    font-size: 0.78rem;
+    transition: all 0.1s ease;
+    position: relative;
+}
+.activity-item-v2:hover {
+    background: var(--bg-elevated);
+    border-color: var(--border-default);
+}
+.activity-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+.activity-icon-green { background: rgba(34,197,94,0.1); color: var(--green-accent); }
+.activity-icon-amber { background: rgba(234,179,8,0.1); color: var(--amber-accent); }
+.activity-icon-indigo { background: rgba(99,102,241,0.1); color: var(--indigo-accent); }
+
+/* ===== Command Panel v2 — Light grey code block ===== */
+.cmd-panel-v2 {
+    background: #F3F4F6;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    margin: 10px 0 18px;
+    box-shadow: var(--shadow-card);
+}
+.cmd-panel-v2-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    background: #EBEDF0;
+    border-bottom: 1px solid var(--border-default);
+}
+.cmd-panel-v2-dots {
+    display: flex;
+    gap: 5px;
+}
+.cmd-panel-v2-dots span {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+}
+.cmd-panel-v2-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+}
+.cmd-panel-v2-body {
+    padding: 16px 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    line-height: 1.8;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* ===== Copy Button v2 ===== */
+.copy-btn-v2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 14px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sharp);
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    box-shadow: var(--shadow-card);
+}
+.copy-btn-v2:hover {
+    background: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: var(--purple-accent);
+}
+.copy-btn-v2.copied {
+    background: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: var(--purple-accent);
+}
+
+/* ===== Workflow Step Panel v2 — Stronger visual separation ===== */
+.wf-step-v2 {
+    display: flex;
+    gap: 18px;
+    padding: 18px 22px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    margin-bottom: 3px;
+    transition: all 0.15s ease;
+    position: relative;
+}
+.wf-step-v2-done {
+    border-left: 3px solid var(--green-accent);
+    background: rgba(22,163,74,0.03);
+}
+.wf-step-v2-active {
+    border-left: 3px solid var(--purple-accent);
+    background: rgba(124,58,237,0.03);
+}
+.wf-step-v2-upcoming {
+    border-left: 3px solid var(--border-subtle);
+    opacity: 0.5;
+}
+.wf-connector {
+    position: absolute;
+    left: 31px;
+    bottom: -3px;
+    width: 2px;
+    height: 3px;
+    z-index: 2;
+}
+.wf-connector-done { background: rgba(22,163,74,0.3); }
+.wf-connector-active { background: rgba(124,58,237,0.3); }
+
+/* ===== Git Step v2 ===== */
+.git-step-v2 {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.git-step-v2:last-child { border-bottom: none; }
+.git-step-v2-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--purple-bg);
+    border: 1px solid var(--purple-border);
+    font-size: 0.6rem;
+    color: var(--purple-accent);
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+.git-step-v2-cmd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--text-primary);
+    flex: 1;
+    word-break: break-all;
+}
+.git-step-v2-comment {
+    color: var(--text-dim);
+    font-style: italic;
+}
+
+/* ===== Workflow Step Panel (Release Detail operational) ===== */
+.wf-step {
+    display: flex;
+    gap: 16px;
+    padding: 16px 20px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    margin-bottom: 8px;
+    transition: all 0.15s ease;
+    position: relative;
+}
+.wf-step-done { border-left: 2px solid var(--green-accent); }
+.wf-step-active { border-left: 2px solid var(--purple-accent); background: rgba(124,58,237,0.03); }
+.wf-step-upcoming { border-left: 2px solid var(--border-subtle); opacity: 0.6; }
+.wf-step-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+}
+.wf-step-num-done {
+    background: rgba(22,163,74,0.1);
+    color: var(--green-accent);
+    border: 2px solid rgba(22,163,74,0.25);
+}
+.wf-step-num-active {
+    background: var(--purple-bg);
+    color: var(--purple-accent);
+    border: 2px solid var(--purple-border);
+}
+.wf-step-num-upcoming {
+    background: var(--bg-elevated);
+    color: var(--text-dim);
+    border: 1.5px solid var(--border-default);
+}
+.wf-step-body { flex: 1; min-width: 0; }
+.wf-step-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.wf-step-title-done { color: var(--green-accent); }
+.wf-step-title-active { color: var(--purple-accent); }
+.wf-step-title-upcoming { color: var(--text-dim); }
+.wf-step-desc {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* ===== Copy Button ===== */
+.copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: rgba(148,163,184,0.06);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sharp);
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.copy-btn:hover {
+    background: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: var(--purple-accent);
+}
+.copy-btn.copied {
+    background: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: var(--purple-accent);
+}
+
+/* ===== Git Instruction Steps ===== */
+.git-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.git-step:last-child { border-bottom: none; }
+.git-step-num {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    min-width: 20px;
+    text-align: right;
+    padding-top: 2px;
+}
+.git-step-cmd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--text-primary);
+    flex: 1;
+    word-break: break-all;
+}
+.git-step-comment {
+    color: var(--text-dim);
+    font-style: italic;
+}
+
+/* ===== Release Summary Card ===== */
+.release-summary {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+    padding: 20px 24px;
+    margin: 12px 0;
+}
+.release-summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    font-size: 0.82rem;
+}
+.release-summary-key { color: var(--text-muted); }
+.release-summary-val { color: var(--text-primary); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+
+/* ===== Activity Strip ===== */
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sharp);
+    margin-bottom: 4px;
+    font-size: 0.78rem;
+    transition: background 0.1s ease;
+}
+.activity-item:hover { background: var(--bg-elevated); }
+.activity-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.activity-text { color: var(--text-secondary); flex: 1; }
+.activity-time {
+    color: var(--text-dim);
+    font-size: 0.68rem;
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+}
+
+/* ===== Streamlit Widget Overrides for Light Theme ===== */
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] .stMarkdown p {
+    color: var(--text-secondary) !important;
+}
+.stMarkdown p, .stMarkdown li {
+    color: var(--text-secondary);
+}
+[data-testid="stWidgetLabel"] label,
+[data-testid="stWidgetLabel"] p {
+    color: var(--text-secondary) !important;
+    font-size: 0.82rem !important;
+    font-weight: 500 !important;
+}
+[data-testid="stSelectbox"] label,
+[data-testid="stTextInput"] label,
+[data-testid="stTextArea"] label,
+[data-testid="stNumberInput"] label,
+[data-testid="stFileUploader"] label,
+[data-testid="stMultiSelect"] label,
+[data-testid="stCheckbox"] label,
+[data-testid="stRadio"] label {
+    color: var(--text-secondary) !important;
+}
+[data-testid="stFileUploader"] section {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+}
+[data-testid="stTextArea"] textarea {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+    color: var(--text-primary) !important;
+    font-family: 'JetBrains Mono', monospace;
+}
+[data-testid="stTextArea"] textarea:focus {
+    border-color: var(--purple-border) !important;
+    box-shadow: 0 0 0 3px rgba(124,58,237,0.08) !important;
+}
+/* Expander styling */
+[data-testid="stExpander"] {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-default) !important;
+    border-radius: var(--radius-card) !important;
+}
+[data-testid="stExpander"] summary {
+    color: var(--text-primary) !important;
+    font-weight: 600 !important;
+}
+/* Alert / info / warning boxes */
+[data-testid="stAlert"] {
+    border-radius: var(--radius-card) !important;
+}
+/* Config section header — visible on light bg */
+.config-section-header {
+    background: #F8F9FB !important;
+}
+</style>
+
+<script>
+function copyToClipboard(elementId, btnId) {
+    var el = document.getElementById(elementId);
+    if (!el) return;
+    var text = el.innerText || el.textContent;
+    navigator.clipboard.writeText(text).then(function() {
+        var btn = document.getElementById(btnId);
+        if (btn) {
+            btn.classList.add('copied');
+            btn.innerHTML = 'COPIED';
+            setTimeout(function() {
+                btn.classList.remove('copied');
+                btn.innerHTML = 'COPY';
+            }, 2000);
+        }
+    });
+}
+</script>
+"""
+
+# ---------------------------------------------------------------------------
+# SVG Icons (inline, no external deps)
+# ---------------------------------------------------------------------------
+
+ICON_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+ICON_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
+ICON_GIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><line x1="3" y1="12" x2="9" y2="12"/><line x1="15" y1="12" x2="21" y2="12"/></svg>'
+ICON_TERMINAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>'
+ICON_PACKAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>'
+ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def inject_css():
+    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+
+def status_badge(status: str, release=None) -> str:
+    """Render a status badge. Optionally pass full release dict for richer sub-states."""
+    m = {
+        "published": ("Published", "published", ICON_CHECK),
+        "pending_publish": ("Awaiting Commit", "pending", ICON_CLOCK),
+        "draft": ("Draft", "draft", ""),
+        "failed": ("Failed", "failed", ICON_ALERT),
+    }
+    label, cls, icon = m.get(status, (status.replace("_", " ").title(), "draft", ""))
+    # Derive richer sub-states from release data without inventing backend states
+    if release and status == "pending_publish":
+        created = release.get("created_at", "")
+        if created:
+            try:
+                dt = datetime.fromisoformat(created.replace("Z", "+00:00").split("+")[0])
+                age_hours = (datetime.now() - dt).total_seconds() / 3600
+                if age_hours > 48:
+                    label = "Needs Attention"
+                    cls = "failed"
+                    icon = ICON_ALERT
+            except Exception:
+                pass
+    if release and status == "published":
+        has_jira = bool(release.get("jira_epic_key"))
+        conf = release.get("publish_confirmation")
+        if has_jira and conf:
+            label = "Published"
+        elif conf and not has_jira:
+            label = "Published"  # Jira may have failed but release is confirmed
+    icon_html = f'<span style="display:inline-flex;width:12px;height:12px;">{icon}</span>' if icon else ""
+    return f'<span class="badge badge-{cls}">{icon_html}{label}</span>'
+
+
+def type_badge(rt: str) -> str:
+    if rt == "hot_fix":
+        return '<span class="badge badge-hotfix">Hot Fix</span>'
+    return '<span class="badge badge-sprint">Sprint</span>'
+
+
+def change_sym(ct: str) -> str:
+    return {"added": '<span class="change-added">+</span>',
+            "modified": '<span class="change-modified">~</span>',
+            "removed": '<span class="change-removed">&minus;</span>'
+            }.get(ct, '<span class="change-none">&middot;</span>')
+
+
+def fmt_date(iso: str) -> str:
+    if not iso:
+        return "\u2014"
+    return iso[:10]
+
+
+def relative_time(iso: str) -> str:
+    if not iso:
+        return ""
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00").split("+")[0])
+        delta = datetime.now(tz=None) - dt
+        secs = int(delta.total_seconds())
+        if secs < 60:
+            return "just now"
+        if secs < 3600:
+            return f"{secs // 60}m ago"
+        if secs < 86400:
+            return f"{secs // 3600}h ago"
+        d = secs // 86400
+        if d == 1:
+            return "yesterday"
+        if d < 30:
+            return f"{d}d ago"
+        return fmt_date(iso)
+    except Exception:
+        return fmt_date(iso)
+
+
+def derive_jira_status(rel: dict) -> tuple:
+    """Derive Jira lifecycle status from release data.
+    Returns (status_key, label, badge_cls) where status_key is one of:
+    not_applicable, not_requested, pending, created, stub, failed
+    """
+    status = rel.get("status", "")
+    jira_key = rel.get("jira_epic_key")
+    jira_url = rel.get("jira_epic_url")
+    conf = rel.get("publish_confirmation")
+
+    if status in ("draft", "pending_publish"):
+        return ("not_requested", "Not Requested", "draft")
+    if status == "failed":
+        return ("not_applicable", "N/A", "draft")
+    # published
+    if jira_key and jira_url:
+        return ("created", f"Created ({jira_key})", "published")
+    if jira_key and not jira_url:
+        return ("created", f"Created ({jira_key})", "published")
+    # published but no jira key — stub mode or failed
+    if conf:
+        return ("stub", "Stub Mode — Not Created", "pending")
+    return ("failed", "Creation Failed", "failed")
+
+
+def verification_label(conf: dict) -> str:
+    """Human-readable verification method label."""
+    if not conf:
+        return "—"
+    vd = conf.get("verification_details", {})
+    method = vd.get("method") or vd.get("verification_method", "unknown")
+    labels = {
+        "format_only": "Format Only (hex validated)",
+        "provider_confirmed": "Provider Confirmed (remote verified)",
+        "provider_unavailable": "Format Only (provider unavailable)",
+        "provider_mismatch": "Provider Mismatch (not found on remote)",
+    }
+    return labels.get(method, method)
+
+
+def derive_verification_status(rel: dict) -> tuple:
+    """Derive verification lifecycle status from release data.
+    Returns (status_key, label, badge_cls, description) where status_key is one of:
+    not_submitted, format_valid, provider_confirmed, provider_unavailable, provider_mismatch, failed
+    """
+    status = rel.get("status", "")
+    conf = rel.get("publish_confirmation")
+
+    if status in ("draft", "pending_publish") and not conf:
+        return ("not_submitted", "Not Submitted", "draft",
+                "Commit hash has not been submitted yet")
+    if status == "failed":
+        return ("failed", "Failed", "failed",
+                "Release is in failed state")
+    if not conf:
+        return ("not_submitted", "Not Submitted", "draft",
+                "No confirmation record exists")
+
+    vd = conf.get("verification_details", {})
+    method = vd.get("method", "unknown")
+    is_stub = vd.get("provider_stub", True)
+    provider = vd.get("provider", "stub")
+
+    if method == "provider_confirmed":
+        return ("provider_confirmed", "Provider Confirmed", "published",
+                f"Hash verified on remote via {provider}")
+    if method == "provider_mismatch":
+        return ("provider_mismatch", "Provider Mismatch", "failed",
+                f"Hash not found on remote ({provider})")
+    if method == "format_only":
+        if is_stub:
+            return ("format_valid", "Format Valid (Stub)", "pending",
+                    "Hash format validated — provider is stub, no remote verification")
+        return ("provider_unavailable", "Format Valid (Provider Down)", "pending",
+                f"Hash format validated — provider ({provider}) unreachable")
+
+    return ("format_valid", "Format Valid", "pending",
+            "Hash format validated")
+
+
+def audit_event_style(action: str) -> tuple:
+    """Return (dot_color, icon) for an audit event action string.
+    Handles all known lifecycle events consistently."""
+    a = action.lower().replace(" ", "_")
+    if "publish_confirmed" in a or "published" in a:
+        return "var(--green-accent)", ICON_CHECK
+    if "verification" in a:
+        return "var(--cyan-accent)", ICON_SHIELD
+    if "commit_hash" in a or "hash_submitted" in a:
+        return "var(--amber-accent)", ICON_GIT
+    if "jira" in a:
+        return "var(--indigo-accent)", ICON_PACKAGE
+    if "prepare" in a:
+        return "var(--amber-accent)", ICON_PACKAGE
+    if "fail" in a:
+        return "var(--red-accent)", ICON_ALERT
+    return "var(--text-dim)", ICON_CLOCK
+
+
+def build_stepper(steps):
+    """Build stepper HTML from list of (label, state, number) tuples.
+    state: 'done', 'active', 'upcoming'"""
+    html = '<div class="stepper">'
+    for i, (label, state) in enumerate(steps):
+        num = i + 1
+        if state == "done":
+            icon_html = f'<span class="step-icon step-icon-done">{ICON_CHECK}</span>'
+        elif state == "active":
+            icon_html = f'<span class="step-icon step-icon-active">{num}</span>'
+        else:
+            icon_html = f'<span class="step-icon step-icon-upcoming">{num}</span>'
+
+        if i > 0:
+            sep_cls = "step-sep-done" if state == "done" else ("step-sep-active" if state == "active" else "step-sep-upcoming")
+            html += f'<span class="step-sep {sep_cls}"></span>'
+
+        html += f'<span class="step step-{state}">{icon_html}{label}</span>'
+    html += '</div>'
+    return html
+
+
+def workflow_stepper(status: str, release=None) -> str:
+    """Build stepper reflecting real lifecycle: Prepared → Awaiting Commit → Hash Confirmed → Jira Created → Published.
+    Uses release data to derive sub-states without inventing backend states."""
+    if status == "failed":
+        return build_stepper([
+            ("Prepared", "done"),
+            ("Failed", "active"),
+            ("Confirm Hash", "upcoming"),
+            ("Published", "upcoming"),
+        ])
+    if status == "draft":
+        return build_stepper([
+            ("Draft", "active"),
+            ("Awaiting Commit", "upcoming"),
+            ("Confirm Hash", "upcoming"),
+            ("Published", "upcoming"),
+        ])
+    if status == "pending_publish":
+        return build_stepper([
+            ("Prepared", "done"),
+            ("Awaiting Commit", "active"),
+            ("Confirm Hash", "upcoming"),
+            ("Published", "upcoming"),
+        ])
+    if status == "published":
+        has_jira = bool(release and release.get("jira_epic_key")) if release else True
+        return build_stepper([
+            ("Prepared", "done"),
+            ("Committed", "done"),
+            ("Confirmed", "done"),
+            ("Published" + (" + Tracked" if has_jira else ""), "done"),
+        ])
+    return build_stepper([
+        ("Prepared", "upcoming"),
+        ("Awaiting Commit", "upcoming"),
+        ("Confirm Hash", "upcoming"),
+        ("Published", "upcoming"),
+    ])
+
+
+def cmd_panel(label: str, lang: str, content: str) -> str:
+    """Render a code/command panel styled like 21st.dev CodeBlock."""
+    return (
+        f'<div class="cmd-panel">'
+        f'<div class="cmd-panel-header">'
+        f'<span class="cmd-panel-label">{label}</span>'
+        f'<span class="cmd-panel-lang">{lang}</span>'
+        f'</div>'
+        f'<div class="cmd-panel-body">{content}</div>'
+        f'</div>'
+    )
+
+
+def page_header(title: str, subtitle: str = "") -> None:
+    sub_html = f'<div class="page-header-sub">{subtitle}</div>' if subtitle else ""
+    st.markdown(f'<div class="page-header"><h2>{title}</h2>{sub_html}</div>', unsafe_allow_html=True)
+
+
+def get_headers():
+    token = st.session_state.get("token")
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def api_get(path, **kw):
+    try:
+        return requests.get(f"{API}{path}", headers=get_headers(), **kw)
+    except requests.ConnectionError:
+        st.error(f"Cannot reach backend at {API}. Is it running?")
+        st.stop()
+
+
+def api_post(path, **kw):
+    try:
+        return requests.post(f"{API}{path}", headers=get_headers(), **kw)
+    except requests.ConnectionError:
+        st.error(f"Cannot reach backend at {API}. Is it running?")
+        st.stop()
+
+
+def api_post_json(path, data):
+    try:
+        return requests.post(f"{API}{path}", json=data, headers=get_headers())
+    except requests.ConnectionError:
+        st.error(f"Cannot reach backend at {API}. Is it running?")
+        st.stop()
+
+
+def nav_to(page, **extra):
+    st.session_state.page = page
+    for k, v in extra.items():
+        st.session_state[k] = v
+    st.rerun()
+
+
+# ---------------------------------------------------------------------------
+# Login
+# ---------------------------------------------------------------------------
+
+def login_page():
+    inject_css()
+    _, center, _ = st.columns([1, 1.2, 1])
+    with center:
+        st.markdown("")
+        st.markdown("")
+        st.markdown(
+            f'<div class="login-shell">'
+            f'<div class="login-brand">'
+            f'<div class="login-shield"><span style="color:var(--purple-accent);width:24px;height:24px;display:inline-flex;">{ICON_SHIELD}</span></div>'
+            f'<h3>Detection Engineering Hub</h3>'
+            f'<div class="login-brand-sub">// internal release console</div>'
+            f'</div>'
+            f'</div>',
+            unsafe_allow_html=True)
+
+        with st.form("login"):
+            username = st.text_input("Username", placeholder="Enter username")
+            password = st.text_input("Password", type="password", placeholder="Enter password")
+            go = st.form_submit_button("Sign In", use_container_width=True, type="primary")
+        if go and username and password:
+            with st.spinner("Authenticating..."):
+                try:
+                    resp = requests.post(f"{API}/api/auth/login",
+                                         json={"username": username, "password": password})
+                except requests.ConnectionError:
+                    st.error(f"Cannot reach backend at {API}.")
+                    return
+                if resp.ok:
+                    d = resp.json()
+                    st.session_state.update(token=d["access_token"],
+                                            username=d["username"],
+                                            role=d["role"])
+                    st.rerun()
+                else:
+                    st.error(resp.json().get("detail", "Invalid credentials"))
+        elif go:
+            st.warning("Enter both username and password.")
+
+        st.markdown(
+            '<p style="color:var(--text-dim);font-size:0.75rem;text-align:center;margin-top:16px;">'
+            'Demo accounts: <b style="color:var(--text-secondary);">researcher</b>/researcher123 &middot; '
+            '<b style="color:var(--text-secondary);">admin</b>/admin123 &middot; '
+            '<b style="color:var(--text-secondary);">viewer</b>/viewer123</p>',
+            unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# Dashboard
+# ---------------------------------------------------------------------------
+
+def dashboard_page():
+    page_header("Dashboard", "// release operations overview")
+
+    resp = api_get("/api/releases/?limit=50")
+    if not resp.ok:
+        st.error("Failed to load releases")
+        return
+    releases = resp.json()
+
+    total = len(releases)
+    published = [x for x in releases if x["status"] == "published"]
+    pending = [x for x in releases if x["status"] == "pending_publish"]
+    failed = [x for x in releases if x["status"] == "failed"]
+    hotfixes = [x for x in releases if x["release_type"] == "hot_fix"]
+
+    # Derive "needs attention" — pending > 48 hours
+    needs_attention = []
+    normal_pending = []
+    for rel in pending:
+        try:
+            dt = datetime.fromisoformat(rel["created_at"].replace("Z", "+00:00").split("+")[0])
+            age_hours = (datetime.now() - dt).total_seconds() / 3600
+            if age_hours > 48:
+                needs_attention.append(rel)
+            else:
+                normal_pending.append(rel)
+        except Exception:
+            normal_pending.append(rel)
+
+    # -- Metrics row --
+    c1, c2, c3, c4, c5 = st.columns(5)
+    with c1:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--purple-accent);">'
+            f'<div class="cyber-metric-value">{total}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-indigo"></span>Total</div>'
+            f'</div>', unsafe_allow_html=True)
+    with c2:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--green-accent);">'
+            f'<div class="cyber-metric-value">{len(published)}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-green"></span>Published</div>'
+            f'</div>', unsafe_allow_html=True)
+    with c3:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--amber-accent);">'
+            f'<div class="cyber-metric-value">{len(pending)}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-amber"></span>Awaiting Commit</div>'
+            f'</div>', unsafe_allow_html=True)
+    with c4:
+        n_attn = len(needs_attention) + len(failed)
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--red-accent);">'
+            f'<div class="cyber-metric-value">{n_attn}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-red"></span>Needs Attention</div>'
+            f'</div>', unsafe_allow_html=True)
+    with c5:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--orange-accent);">'
+            f'<div class="cyber-metric-value">{len(hotfixes)}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-orange"></span>Hot Fixes</div>'
+            f'</div>', unsafe_allow_html=True)
+
+    # -- Just-prepared success --
+    if st.session_state.pop("_just_prepared", None):
+        prepared_v = st.session_state.pop("_prepared_version", "")
+        st.markdown(
+            f'<div class="success-banner">'
+            f'<span style="color:var(--green-accent);width:18px;height:18px;flex-shrink:0;display:inline-flex;margin-top:1px;">{ICON_CHECK}</span>'
+            f'<div><b>Release v{prepared_v} prepared successfully.</b> '
+            f'Open it below to review changes and confirm your commit.</div>'
+            f'</div>', unsafe_allow_html=True)
+
+    # -- Two-column layout: Attention queue + Recent activity --
+    col_left, col_right = st.columns([3, 2])
+
+    with col_left:
+        # -- Needs Attention (failed + stale pending) --
+        attn_items = failed + needs_attention
+        if attn_items:
+            st.markdown(f'<div class="sec">Needs Attention ({len(attn_items)})</div>', unsafe_allow_html=True)
+            for rel in attn_items:
+                t_badge = type_badge(rel["release_type"])
+                age = relative_time(rel["created_at"])
+                is_failed = rel["status"] == "failed"
+                tag_label = "FAILED" if is_failed else "STALE — OVER 48H"
+                tag_color = "var(--red-accent)" if is_failed else "var(--amber-accent)"
+                tag_bg = "rgba(239,68,68,0.06)" if is_failed else "rgba(234,179,8,0.06)"
+                tag_border = "rgba(239,68,68,0.15)" if is_failed else "rgba(234,179,8,0.15)"
+                st.markdown(
+                    f'<div class="attention-card-v2" style="border-left:3px solid {tag_color};">'
+                    f'<div class="attention-card-v2-header">'
+                    f'<div style="display:flex;align-items:center;gap:10px;">'
+                    f'<b style="color:var(--text-primary);font-family:JetBrains Mono,monospace;font-size:0.95rem;">v{rel["version"]}</b>'
+                    f'{t_badge}'
+                    f'</div>'
+                    f'<span style="color:{tag_color};font-size:0.62rem;font-weight:700;font-family:JetBrains Mono,monospace;'
+                    f'letter-spacing:0.06em;background:{tag_bg};padding:3px 10px;border-radius:var(--radius-sharp);'
+                    f'border:1px solid {tag_border};">{tag_label}</span>'
+                    f'</div>'
+                    f'<div class="attention-card-v2-meta">'
+                    f'<span style="font-family:JetBrains Mono,monospace;">{rel["item_count"]}</span> rules'
+                    f'<span style="color:var(--border-strong);">&middot;</span>'
+                    f'{rel.get("created_by","?")}'
+                    f'<span style="color:var(--border-strong);">&middot;</span>'
+                    f'<span style="font-family:JetBrains Mono,monospace;">{age}</span>'
+                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True)
+                if st.button(f"Open v{rel['version']}", key=f"attn_{rel['id']}"):
+                    nav_to("release_detail", release_id=rel["id"])
+
+        # -- Awaiting Commit Queue (normal pending) --
+        if normal_pending:
+            st.markdown(f'<div class="sec">Awaiting Commit ({len(normal_pending)})</div>', unsafe_allow_html=True)
+            for rel in normal_pending:
+                t_badge = type_badge(rel["release_type"])
+                age = relative_time(rel["created_at"])
+                st.markdown(
+                    f'<div class="attention-card-v2">'
+                    f'<div class="attention-card-v2-header">'
+                    f'<div style="display:flex;align-items:center;gap:10px;">'
+                    f'<b style="color:var(--text-primary);font-family:JetBrains Mono,monospace;font-size:0.95rem;">v{rel["version"]}</b>'
+                    f'{t_badge}'
+                    f'</div>'
+                    f'<span style="color:var(--amber-accent);font-size:0.62rem;font-weight:700;font-family:JetBrains Mono,monospace;'
+                    f'letter-spacing:0.06em;background:rgba(234,179,8,0.06);padding:3px 10px;border-radius:var(--radius-sharp);'
+                    f'border:1px solid rgba(234,179,8,0.15);">AWAITING COMMIT</span>'
+                    f'</div>'
+                    f'<div class="attention-card-v2-meta">'
+                    f'<span style="font-family:JetBrains Mono,monospace;">{rel["item_count"]}</span> rules'
+                    f'<span style="color:var(--border-strong);">&middot;</span>'
+                    f'{rel.get("created_by","?")}'
+                    f'<span style="color:var(--border-strong);">&middot;</span>'
+                    f'<span style="font-family:JetBrains Mono,monospace;">{age}</span>'
+                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True)
+                if st.button(f"Open v{rel['version']}", key=f"pend_{rel['id']}"):
+                    nav_to("release_detail", release_id=rel["id"])
+
+        if not pending and not failed:
+            st.markdown('<div class="sec">Awaiting Commit</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div style="color:var(--text-dim);font-size:0.78rem;padding:16px 0;text-align:center;">'
+                '<span style="font-family:JetBrains Mono,monospace;color:var(--purple-accent);opacity:0.4;">&#8226;</span>'
+                'all releases committed — no action required</div>', unsafe_allow_html=True)
+
+        # -- Recent Hot Fixes --
+        if hotfixes:
+            recent_hf = hotfixes[:3]
+            st.markdown(f'<div class="sec">Recent Hot Fixes ({len(hotfixes)})</div>', unsafe_allow_html=True)
+            for rel in recent_hf:
+                s_badge = status_badge(rel["status"], rel)
+                st.markdown(
+                    f'<div class="card card-accent-hotfix" style="display:flex;align-items:center;justify-content:space-between;">'
+                    f'<div>'
+                    f'<b style="color:var(--text-primary);font-family:JetBrains Mono,monospace;">v{rel["version"]}</b>'
+                    f'&nbsp;&nbsp;{s_badge}'
+                    f'&nbsp;&nbsp;<span style="color:var(--text-secondary);font-size:0.78rem;">{rel["item_count"]} rules</span>'
+                    f'</div>'
+                    f'<span style="color:var(--text-dim);font-size:0.7rem;font-family:JetBrains Mono,monospace;">{relative_time(rel["created_at"])}</span>'
+                    f'</div>', unsafe_allow_html=True)
+
+    with col_right:
+        # -- Recent Activity Strip (v2) --
+        st.markdown('<div class="sec">Recent Activity</div>', unsafe_allow_html=True)
+        ar = api_get("/api/history/audit?limit=8")
+        if ar.ok:
+            audit_entries = ar.json()
+            if not audit_entries:
+                st.markdown(
+                    '<div style="color:var(--text-dim);font-size:0.78rem;padding:16px 0;text-align:center;">'
+                    '<span style="font-family:JetBrains Mono,monospace;color:var(--purple-accent);opacity:0.4;">&#8226;</span>'
+                    'no recent activity</div>', unsafe_allow_html=True)
+            for entry in audit_entries:
+                action = entry["action"].replace("_", " ")
+                actor = entry.get("actor", "?")
+                ts = relative_time(entry["created_at"])
+                dot_color, icon_svg = audit_event_style(entry["action"])
+                st.markdown(
+                    f'<div class="activity-item-v2">'
+                    f'<span style="width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;'
+                    f'background:color-mix(in srgb, {dot_color} 12%, transparent);color:{dot_color};">'
+                    f'<span style="width:12px;height:12px;display:inline-flex;">{icon_svg}</span></span>'
+                    f'<div style="flex:1;min-width:0;">'
+                    f'<div style="color:var(--text-secondary);font-size:0.78rem;"><b style="color:var(--text-primary);">{actor}</b> {action}</div>'
+                    f'<div style="color:var(--text-dim);font-size:0.65rem;font-family:JetBrains Mono,monospace;margin-top:2px;">{ts}</div>'
+                    f'</div>'
+                    f'</div>', unsafe_allow_html=True)
+
+    # -- All Releases --
+    st.markdown('<div class="sec">All Releases</div>', unsafe_allow_html=True)
+
+    fc1, fc2, fc3 = st.columns(3)
+    with fc1:
+        f_status = st.selectbox("Status", ["All Statuses", "Awaiting Commit", "Published", "Draft", "Failed"],
+                                key="dash_f_status")
+    with fc2:
+        f_type = st.selectbox("Type", ["All Types", "Sprint", "Hot Fix"],
+                              key="dash_f_type")
+    with fc3:
+        f_search = st.text_input("Search", key="dash_search",
+                                 placeholder="Filter by version...")
+
+    filtered = releases
+    if f_status == "Awaiting Commit":
+        filtered = [x for x in filtered if x["status"] == "pending_publish"]
+    elif f_status == "Published":
+        filtered = [x for x in filtered if x["status"] == "published"]
+    elif f_status == "Draft":
+        filtered = [x for x in filtered if x["status"] == "draft"]
+    elif f_status == "Failed":
+        filtered = [x for x in filtered if x["status"] == "failed"]
+    if f_type == "Sprint":
+        filtered = [x for x in filtered if x["release_type"] == "sprint"]
+    elif f_type == "Hot Fix":
+        filtered = [x for x in filtered if x["release_type"] == "hot_fix"]
+    if f_search:
+        filtered = [x for x in filtered if f_search.lower() in x["version"].lower()]
+
+    if not filtered:
+        st.markdown(
+            '<div class="empty-state">'
+            '<div class="empty-state-title">No releases match your filters</div>'
+            '<div class="empty-state-sub">Try changing the status or type filter above</div>'
+            '</div>', unsafe_allow_html=True)
+        return
+
+    # Table header
+    st.markdown(
+        '<div class="release-table-header">'
+        '<span style="flex:0 0 100px;">Version</span>'
+        '<span style="flex:1;">Status / Type</span>'
+        '<span style="flex:0 0 80px;text-align:right;">Rules</span>'
+        '<span style="flex:0 0 100px;text-align:right;">Age</span>'
+        '</div>', unsafe_allow_html=True)
+
+    for rel in filtered:
+        s_badge = status_badge(rel["status"], rel)
+        t_badge = type_badge(rel["release_type"])
+        jira = rel.get("jira_epic_key") or ""
+        jira_html = f'<span style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--text-dim);margin-left:6px;">{jira}</span>' if jira else ""
+        accent_border = ("border-left:3px solid var(--amber-accent);" if rel["status"] == "pending_publish" else
+            ("border-left:3px solid var(--orange-accent);" if rel["release_type"] == "hot_fix" else "border-left:3px solid transparent;"))
+
+        col1, col2 = st.columns([6, 1])
+        with col1:
+            st.markdown(
+                f'<div class="release-table-row" style="{accent_border}">'
+                f'<span style="flex:0 0 100px;font-family:JetBrains Mono,monospace;font-weight:700;color:var(--text-primary);font-size:0.9rem;">v{rel["version"]}</span>'
+                f'<span style="flex:1;display:flex;align-items:center;gap:6px;">{s_badge}{t_badge}{jira_html}</span>'
+                f'<span style="flex:0 0 80px;text-align:right;font-family:JetBrains Mono,monospace;color:var(--text-secondary);font-size:0.82rem;">{rel["item_count"]}</span>'
+                f'<span style="flex:0 0 100px;text-align:right;font-family:JetBrains Mono,monospace;color:var(--text-dim);font-size:0.72rem;">{relative_time(rel["created_at"])}</span>'
+                f'</div>', unsafe_allow_html=True)
+        with col2:
+            if st.button("Open", key=f"v_{rel['id']}", use_container_width=True):
+                nav_to("release_detail", release_id=rel["id"])
+
+
+# ---------------------------------------------------------------------------
+# Prepare New Release (Upload)
+# ---------------------------------------------------------------------------
+
+def upload_page():
+    page_header("Prepare New Release", "// upload, parse, configure, prepare")
+
+    has_parsed = st.session_state.get("parse_result") is not None
+
+    if not has_parsed:
+        st.markdown(build_stepper([
+            ("Upload & Parse", "active"),
+            ("Review & Configure", "upcoming"),
+            ("Prepare", "upcoming"),
+        ]), unsafe_allow_html=True)
+
+        st.markdown(
+            f'<div class="trust-banner">'
+            f'<span class="trust-icon" style="color:var(--amber-accent);display:inline-flex;">{ICON_LOCK}</span>'
+            f'<div>This workflow prepares a release package. It does <b>not</b> commit or push to Git. '
+            f'After preparation, you will receive instructions to run git commands yourself.</div>'
+            f'</div>', unsafe_allow_html=True)
+
+    uploaded_files = st.file_uploader(
+        "Upload detection rule files",
+        type=["json", "yar", "yara", "yml", "yaml"],
+        accept_multiple_files=True,
+        help="Supported: JSON, YARA (.yar/.yara), Sigma (.yml/.yaml)")
+
+    if not uploaded_files:
+        if not has_parsed:
+            st.markdown(
+                '<div class="empty-state">'
+                '<div class="empty-state-title">Upload rule files to begin</div>'
+                '<div class="empty-state-sub">Drag and drop or click Browse files above</div>'
+                '</div>', unsafe_allow_html=True)
+        return
+
+    if st.button("Parse & Validate", type="primary"):
+        with st.spinner("Parsing files..."):
+            files = [("files", (f.name, f.getvalue(), "application/octet-stream")) for f in uploaded_files]
+            resp = api_post("/api/upload/parse-multiple", files=files)
+            if resp.ok:
+                st.session_state.parse_result = resp.json()
+                st.rerun()
+            else:
+                st.error(f"Parse failed: {resp.text}")
+                return
+
+    parse_result = st.session_state.get("parse_result")
+    if not parse_result:
+        return
+
+    st.markdown(build_stepper([
+        ("Upload & Parse", "done"),
+        ("Review & Configure", "active"),
+        ("Prepare", "upcoming"),
+    ]), unsafe_allow_html=True)
+
+    st.markdown(f'<div class="sec">Parsed Rules \u2014 {parse_result["total_rules"]} found</div>',
+                unsafe_allow_html=True)
+
+    all_rules = []
+    for fr in parse_result["files"]:
+        fmt = fr.get("format", "?")
+        st.markdown(f'**{fr["filename"]}** \u2014 {fr["rules_found"]} rules '
+                    f'<span class="rule-fmt">{fmt}</span>', unsafe_allow_html=True)
+        for e in fr.get("validation_errors", []):
+            st.error(e)
+        for w in fr.get("validation_warnings", []):
+            st.warning(w)
+        all_rules.extend(fr["rules"])
+
+    if not all_rules:
+        st.warning("No valid rules found in the uploaded files.")
+        return
+
+    rule_names = [rule["rule_name"] for rule in all_rules]
+    selected = st.multiselect("Select rules to include", rule_names, default=rule_names)
+    if not selected:
+        st.warning("Select at least one rule.")
+        return
+
+    st.markdown('<div class="sec">Configure Release</div>', unsafe_allow_html=True)
+
+    release_type = st.radio("Release Type", ["sprint", "hot_fix"],
+                            format_func=lambda x: "Sprint Release" if x == "sprint" else "Hot Fix",
+                            horizontal=True)
+    description = st.text_area("Description (optional)", placeholder="Brief summary of what changed...")
+
+    st.markdown("")
+    if st.button("Prepare Release", type="primary", use_container_width=True):
+        with st.spinner("Preparing release..."):
+            files_to_send = [("files", (f.name, f.getvalue(), "application/octet-stream")) for f in uploaded_files]
+            resp = api_post("/api/releases/prepare",
+                            files=files_to_send,
+                            data={"release_type": release_type,
+                                  "description": description,
+                                  "selected_rules": ",".join(selected)})
+            if resp.ok:
+                rel = resp.json()
+                st.session_state.parse_result = None
+                st.session_state._just_prepared = True
+                st.session_state._prepared_version = rel["version"]
+                nav_to("release_detail", release_id=rel["id"])
+            else:
+                body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                st.error(f"Prepare failed: {body.get('detail', resp.text)}")
+
+
+# ---------------------------------------------------------------------------
+# Release Detail — "Control Center" layout from Stitch
+# ---------------------------------------------------------------------------
+
+def release_detail_page():
+    release_id = st.session_state.get("release_id")
+    if not release_id:
+        st.warning("No release selected.")
+        if st.button("Go to Dashboard"):
+            nav_to("dashboard")
+        return
+
+    resp = api_get(f"/api/releases/{release_id}")
+    if not resp.ok:
+        st.error("Failed to load release")
+        return
+    rel = resp.json()
+    import html as html_mod
+
+    is_pending = rel["status"] == "pending_publish"
+    is_published = rel["status"] == "published"
+    conf = rel.get("publish_confirmation")
+    just_confirmed = st.session_state.pop("_just_confirmed", False)
+
+    if st.button("\u2190 Back to Dashboard"):
+        nav_to("dashboard")
+
+    # -- Header: version + badges --
+    st.markdown(
+        f'<div class="detail-header">'
+        f'<span class="detail-version">v{rel["version"]}</span>'
+        f'{status_badge(rel["status"], rel)}'
+        f'{type_badge(rel["release_type"])}'
+        f'</div>',
+        unsafe_allow_html=True)
+
+    if rel.get("description"):
+        st.caption(rel["description"])
+
+    # -- Workflow stepper --
+    st.markdown(workflow_stepper(rel["status"], rel), unsafe_allow_html=True)
+
+    # -- Just-confirmed success --
+    if just_confirmed and is_published:
+        st.markdown(
+            f'<div class="success-banner">'
+            f'<span style="color:var(--green-accent);width:18px;height:18px;flex-shrink:0;display:inline-flex;margin-top:1px;">{ICON_CHECK}</span>'
+            f'<div><b>Release v{rel["version"]} confirmed and published.</b> '
+            f'Commit hash recorded. Jira epic created.</div>'
+            f'</div>', unsafe_allow_html=True)
+
+    # -- Release summary grid (Nano Banana metadata panel style) --
+    items = rel["items"]
+    meta = rel.get("package_metadata") or {}
+    diff = meta.get("diff")
+    fmts = meta.get("formats") or []
+
+    n_rules = len(items)
+    n_changed = sum(1 for i in items if i.get("change_type") in ("added", "modified", "removed"))
+
+    # Derive counts by change type
+    n_added = sum(1 for i in items if i.get("change_type") == "added")
+    n_modified = sum(1 for i in items if i.get("change_type") == "modified")
+    n_removed = sum(1 for i in items if i.get("change_type") == "removed")
+    changes_str = f"+{n_added} added, ~{n_modified} modified, -{n_removed} removed" if n_changed else "no changes"
+
+    # Jira status
+    jira_status_key, jira_label, jira_cls = derive_jira_status(rel)
+    jira_badge = f'<span class="badge badge-{jira_cls}" style="font-size:0.6rem;">{jira_label}</span>'
+
+    # Verification status
+    v_status_key, v_label, v_cls, v_desc = derive_verification_status(rel)
+    v_badge = f'<span class="badge badge-{v_cls}" style="font-size:0.6rem;">{v_label}</span>'
+
+    summary_rows = (
+        f'<div class="release-summary-row"><span class="release-summary-key">Version</span>'
+        f'<span class="release-summary-val">v{rel["version"]}</span></div>'
+        f'<div class="release-summary-row"><span class="release-summary-key">Type</span>'
+        f'<span class="release-summary-val">{type_badge(rel["release_type"])}</span></div>'
+        f'<div class="release-summary-row"><span class="release-summary-key">Rules</span>'
+        f'<span class="release-summary-val">{n_rules} total ({changes_str})</span></div>'
+        f'<div class="release-summary-row"><span class="release-summary-key">Formats</span>'
+        f'<span class="release-summary-val">{", ".join(fmts) if fmts else "\u2014"}</span></div>'
+        f'<div class="release-summary-row"><span class="release-summary-key">Created by</span>'
+        f'<span class="release-summary-val">{rel.get("created_by", "\u2014")}</span></div>'
+        f'<div class="release-summary-row"><span class="release-summary-key">Created</span>'
+        f'<span class="release-summary-val">{fmt_date(rel["created_at"])}</span></div>'
+    )
+    if conf:
+        summary_rows += (
+            f'<div class="release-summary-row"><span class="release-summary-key">Commit Hash</span>'
+            f'<span class="release-summary-val">{conf["commit_hash"]}</span></div>'
+            f'<div class="release-summary-row"><span class="release-summary-key">Confirmed by</span>'
+            f'<span class="release-summary-val">{conf["confirmed_by"]} on {fmt_date(conf["confirmed_at"])}</span></div>'
+        )
+    summary_rows += (
+        f'<div class="release-summary-row"><span class="release-summary-key">Verification</span>'
+        f'<span class="release-summary-val">{v_badge}</span></div>'
+        f'<div class="release-summary-row"><span class="release-summary-key">Jira</span>'
+        f'<span class="release-summary-val">{jira_badge}</span></div>'
+    )
+    if rel.get("ai_summary"):
+        summary_rows += (
+            f'<div class="release-summary-row"><span class="release-summary-key">AI Summary</span>'
+            f'<span class="release-summary-val"><span class="badge badge-sprint" style="font-size:0.58rem;">DETERMINISTIC</span></span></div>'
+        )
+
+    st.markdown(f'<div class="release-summary">{summary_rows}</div>', unsafe_allow_html=True)
+
+    # -- Tabs --
+    if is_pending:
+        tab_commit, tab_changes, tab_meta = st.tabs(
+            ["\u2003Commit & Publish", "\u2003Changes", "\u2003Details"])
+    elif is_published:
+        tab_record, tab_changes, tab_meta = st.tabs(
+            ["\u2003Publish Record", "\u2003Changes", "\u2003Details"])
+    else:
+        tab_changes, tab_meta = st.tabs(["\u2003Changes", "\u2003Details"])
+
+    # -- TAB: Commit & Publish (pending) — OPERATIONAL WORKFLOW --
+    if is_pending:
+        with tab_commit:
+            st.markdown(
+                f'<div class="trust-banner">'
+                f'<span class="trust-icon" style="color:var(--amber-accent);display:inline-flex;">{ICON_LOCK}</span>'
+                f'<div>The Detection Engineering Hub does <b>not</b> execute git commands. '
+                f'You own the commit. Copy the instructions below, run them in your terminal, '
+                f'then paste your commit hash to confirm.</div>'
+                f'</div>', unsafe_allow_html=True)
+
+            # -- Step 1: Prepared (done) --
+            st.markdown(
+                f'<div class="wf-step-v2 wf-step-v2-done">'
+                f'<span class="wf-step-num wf-step-num-done">{ICON_CHECK}</span>'
+                f'<div class="wf-step-body">'
+                f'<div class="wf-step-title wf-step-title-done">Prepared</div>'
+                f'<div class="wf-step-desc">Release v{rel["version"]} prepared with {n_rules} rules ({n_changed} changed)</div>'
+                f'</div>'
+                f'<span class="wf-connector wf-connector-done"></span>'
+                f'</div>', unsafe_allow_html=True)
+
+            # -- Step 2: Awaiting User Commit (active) --
+            commit_msg = rel.get("suggested_commit_message", "")
+            git_instr = rel.get("git_instructions", "")
+
+            st.markdown(
+                f'<div class="wf-step-v2 wf-step-v2-active">'
+                f'<span class="wf-step-num wf-step-num-active">2</span>'
+                f'<div class="wf-step-body">'
+                f'<div class="wf-step-title wf-step-title-active">Awaiting User Commit</div>'
+                f'<div class="wf-step-desc">Copy the commands below and run them in your terminal. You own this step.</div>'
+                f'</div>'
+                f'<span class="wf-connector wf-connector-active"></span>'
+                f'</div>', unsafe_allow_html=True)
+
+            # -- Commit message panel with copy (v2 terminal style) --
+            escaped_msg = html_mod.escape(commit_msg)
+            st.markdown(
+                f'<div class="cmd-panel-v2">'
+                f'<div class="cmd-panel-v2-header">'
+                f'<div style="display:flex;align-items:center;gap:12px;">'
+                f'<div class="cmd-panel-v2-dots">'
+                f'<span style="background:#94A3B8;"></span>'
+                f'<span style="background:#94A3B8;"></span>'
+                f'<span style="background:#94A3B8;"></span>'
+                f'</div>'
+                f'<span class="cmd-panel-v2-label">Suggested Commit Message</span>'
+                f'</div>'
+                f'<span class="copy-btn-v2" id="copy_msg_btn" onclick="copyToClipboard(\'commit_msg_content\', \'copy_msg_btn\')">'
+                f'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>'
+                f'COPY</span>'
+                f'</div>'
+                f'<div class="cmd-panel-v2-body" id="commit_msg_content">{escaped_msg}</div>'
+                f'</div>', unsafe_allow_html=True)
+
+            # -- Git instructions as numbered steps (v2) --
+            git_lines = [l.strip() for l in git_instr.strip().split("\n") if l.strip()]
+            steps_html = ""
+            cmd_num = 0
+            for line in git_lines:
+                escaped = html_mod.escape(line)
+                if line.startswith("#"):
+                    steps_html += f'<div class="git-step-v2"><span class="git-step-v2-num" style="background:transparent;border-color:transparent;color:var(--text-dim);">#</span><span class="git-step-v2-cmd git-step-v2-comment">{escaped}</span></div>'
+                else:
+                    cmd_num += 1
+                    steps_html += f'<div class="git-step-v2"><span class="git-step-v2-num">{cmd_num}</span><span class="git-step-v2-cmd">{escaped}</span></div>'
+
+            st.markdown(
+                f'<div class="cmd-panel-v2">'
+                f'<div class="cmd-panel-v2-header">'
+                f'<div style="display:flex;align-items:center;gap:12px;">'
+                f'<div class="cmd-panel-v2-dots">'
+                f'<span style="background:#94A3B8;"></span>'
+                f'<span style="background:#94A3B8;"></span>'
+                f'<span style="background:#94A3B8;"></span>'
+                f'</div>'
+                f'<span class="cmd-panel-v2-label">Git Commands</span>'
+                f'</div>'
+                f'<span class="cmd-panel-v2-label" style="color:var(--indigo-accent);font-size:0.6rem;background:rgba(99,102,241,0.08);padding:2px 8px;border-radius:var(--radius-sharp);border:1px solid rgba(124,58,237,0.2);">BASH</span>'
+                f'</div>'
+                f'<div style="padding:12px 20px;" id="git_instr_content">{steps_html}</div>'
+                f'</div>', unsafe_allow_html=True)
+
+            # -- Step 3: Confirm hash (active input) --
+            st.markdown(
+                f'<div class="wf-step-v2 wf-step-v2-active">'
+                f'<span class="wf-step-num wf-step-num-active">3</span>'
+                f'<div class="wf-step-body">'
+                f'<div class="wf-step-title wf-step-title-active">Submit Commit Hash</div>'
+                f'<div class="wf-step-desc">After running the git commands above, get your commit hash and paste it below.</div>'
+                f'</div>'
+                f'<span class="wf-connector wf-connector-active"></span>'
+                f'</div>', unsafe_allow_html=True)
+
+            # How to get the hash
+            st.markdown(
+                '<div style="background:var(--bg-surface);border:1px solid var(--border-subtle);'
+                'border-radius:var(--radius-sharp);padding:10px 16px;margin-bottom:12px;">'
+                '<div style="font-size:0.68rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;margin-bottom:6px;">'
+                '// how to get your commit hash</div>'
+                '<div style="font-size:0.78rem;color:var(--text-secondary);line-height:1.6;">'
+                'After committing, run: <code style="color:var(--purple-accent);font-family:JetBrains Mono,monospace;'
+                'font-size:0.75rem;background:rgba(124,58,237,0.06);padding:2px 6px;border-radius:2px;">git rev-parse HEAD</code><br>'
+                'Or copy the hash from: <code style="color:var(--purple-accent);font-family:JetBrains Mono,monospace;'
+                'font-size:0.75rem;background:rgba(124,58,237,0.06);padding:2px 6px;border-radius:2px;">git log --oneline -1</code>'
+                '</div></div>', unsafe_allow_html=True)
+
+            commit_hash = st.text_input(
+                "Commit Hash",
+                placeholder="Paste commit hash (7-64 hex characters)...",
+                max_chars=64,
+                help="Must be 7-64 hex characters (0-9, a-f). Get it from: git rev-parse HEAD",
+                label_visibility="collapsed")
+
+            # Inline validation feedback
+            import re as _re
+            hash_val = commit_hash.strip() if commit_hash else ""
+            hash_valid = bool(hash_val and len(hash_val) >= 7 and _re.fullmatch(r'[0-9a-fA-F]+', hash_val))
+            hash_too_short = bool(hash_val and len(hash_val) < 7)
+            hash_bad_chars = bool(hash_val and not _re.fullmatch(r'[0-9a-fA-F]+', hash_val))
+
+            if hash_val:
+                if hash_bad_chars:
+                    st.markdown(
+                        '<div style="color:var(--red-accent);font-size:0.72rem;font-family:JetBrains Mono,monospace;'
+                        'margin:-8px 0 8px;display:flex;align-items:center;gap:6px;">'
+                        f'<span style="width:12px;height:12px;display:inline-flex;">{ICON_ALERT}</span>'
+                        'Invalid characters — commit hash must be hexadecimal (0-9, a-f)</div>',
+                        unsafe_allow_html=True)
+                elif hash_too_short:
+                    st.markdown(
+                        f'<div style="color:var(--amber-accent);font-size:0.72rem;font-family:JetBrains Mono,monospace;'
+                        f'margin:-8px 0 8px;">'
+                        f'{len(hash_val)}/7 characters — need at least 7</div>',
+                        unsafe_allow_html=True)
+                elif hash_valid:
+                    st.markdown(
+                        '<div style="color:var(--green-accent);font-size:0.72rem;font-family:JetBrains Mono,monospace;'
+                        'margin:-8px 0 8px;display:flex;align-items:center;gap:6px;">'
+                        f'<span style="width:12px;height:12px;display:inline-flex;">{ICON_CHECK}</span>'
+                        f'Valid format — {len(hash_val)} hex characters</div>',
+                        unsafe_allow_html=True)
+
+            role = st.session_state.get("role", "")
+            can_write = role in ("researcher", "release_manager", "admin")
+
+            if not can_write:
+                st.markdown(
+                    f'<div style="background:rgba(239,68,68,0.04);border:1px solid rgba(239,68,68,0.15);'
+                    f'border-radius:var(--radius-sharp);padding:10px 16px;margin:4px 0 8px;">'
+                    f'<span style="color:var(--red-accent);font-size:0.75rem;font-family:JetBrains Mono,monospace;">'
+                    f'// role "{role}" cannot confirm releases — requires researcher, release_manager, or admin</span>'
+                    f'</div>',
+                    unsafe_allow_html=True)
+
+            # -- Step 4 & 5: Upcoming --
+            st.markdown(
+                f'<div class="wf-step-v2 wf-step-v2-upcoming">'
+                f'<span class="wf-step-num wf-step-num-upcoming">4</span>'
+                f'<div class="wf-step-body">'
+                f'<div class="wf-step-title wf-step-title-upcoming">Verified</div>'
+                f'<div class="wf-step-desc">Commit hash format validated and recorded in audit log</div>'
+                f'</div></div>', unsafe_allow_html=True)
+
+            st.markdown(
+                f'<div class="wf-step-v2 wf-step-v2-upcoming">'
+                f'<span class="wf-step-num wf-step-num-upcoming">5</span>'
+                f'<div class="wf-step-body">'
+                f'<div class="wf-step-title wf-step-title-upcoming">Published</div>'
+                f'<div class="wf-step-desc">Jira epic created, release status set to published, audit event logged</div>'
+                f'</div></div>', unsafe_allow_html=True)
+
+            # What happens next
+            st.markdown(
+                '<div style="font-size:0.7rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;'
+                'margin:8px 0 12px;line-height:1.6;">'
+                '// on confirm: hash recorded → format validated → jira epic created → status → published<br>'
+                '// this action is irreversible — ensure your commit has been pushed to the remote</div>',
+                unsafe_allow_html=True)
+
+            if st.button("Confirm Publish", disabled=not (hash_valid and can_write),
+                         type="primary", use_container_width=True):
+                with st.spinner("Recording confirmation..."):
+                    cr = api_post_json(f"/api/releases/{release_id}/confirm",
+                                       {"commit_hash": hash_val})
+                    if cr.ok:
+                        st.session_state._just_confirmed = True
+                        st.rerun()
+                    else:
+                        body = cr.json() if cr.headers.get("content-type", "").startswith("application/json") else {}
+                        detail = body.get('detail', cr.text)
+                        st.error(f"Confirmation failed: {detail}")
+                        st.markdown(
+                            '<div style="font-size:0.72rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;'
+                            'margin-top:4px;">// check that the commit hash is correct and the release is still pending</div>',
+                            unsafe_allow_html=True)
+
+    # -- TAB: Publish Record (published) --
+    if is_published:
+        with tab_record:
+            if conf:
+                jira_key = rel.get("jira_epic_key")
+                jira_url = rel.get("jira_epic_url")
+                jira_title = rel.get("jira_epic_title", "")
+                j_status_key, j_label, j_cls = derive_jira_status(rel)
+                vr_key, vr_label, vr_cls, vr_desc = derive_verification_status(rel)
+
+                # Finalization timeline — all steps completed
+                steps_data = [
+                    ("Prepared", f"Release v{rel['version']} prepared with {n_rules} rules ({changes_str})"),
+                    ("Committed", "User executed git commands manually in their terminal (human-owned)"),
+                    ("Hash Submitted", f"Commit hash provided by {conf['confirmed_by']} on {fmt_date(conf['confirmed_at'])}"),
+                    ("Verified", f"{vr_label} — {vr_desc}"),
+                ]
+                # Jira step — reflect actual outcome
+                if jira_key:
+                    steps_data.append(("Jira Epic Created", f"{jira_key} — {jira_title or 'epic created'}"))
+                elif j_status_key == "stub":
+                    steps_data.append(("Jira Epic", "Stub mode — no Jira instance configured"))
+                else:
+                    steps_data.append(("Jira Epic", "Creation failed or not attempted"))
+                steps_data.append(("Published", f"Finalized on {fmt_date(conf['confirmed_at'])}"))
+
+                for step_label, step_desc in steps_data:
+                    is_jira_missing = "Jira" in step_label and not jira_key
+                    step_state = "wf-step-v2-upcoming" if is_jira_missing and j_status_key in ("stub", "failed") else "wf-step-v2-done"
+                    num_state = "wf-step-num-upcoming" if is_jira_missing and j_status_key in ("stub", "failed") else "wf-step-num-done"
+                    title_state = "wf-step-title-upcoming" if is_jira_missing and j_status_key in ("stub", "failed") else "wf-step-title-done"
+                    icon = ICON_ALERT if is_jira_missing and j_status_key == "failed" else (ICON_CLOCK if is_jira_missing else ICON_CHECK)
+                    st.markdown(
+                        f'<div class="wf-step-v2 {step_state}">'
+                        f'<span class="wf-step-num {num_state}" style="{"color:var(--amber-accent);" if is_jira_missing else ""}">{icon}</span>'
+                        f'<div class="wf-step-body">'
+                        f'<div class="wf-step-title {title_state}">{step_label}</div>'
+                        f'<div class="wf-step-desc">{step_desc}</div>'
+                        f'</div>'
+                        f'<span class="wf-connector wf-connector-done"></span>'
+                        f'</div>', unsafe_allow_html=True)
+
+                # --- Commit Verification Record ---
+                st.markdown('<div class="sec">Commit Verification Record</div>', unsafe_allow_html=True)
+                vd = conf.get("verification_details", {})
+                provider_name = vd.get("provider", "stub")
+                provider_msg = vd.get("provider_message", "") or "—"
+                is_stub = vd.get("provider_stub", True)
+                outcome = vd.get("outcome", "")
+                submitted_at = vd.get("submitted_at", "")
+                hash_len = vd.get("hash_length", len(conf["commit_hash"]))
+                trust_note = vd.get("trust_boundary", "Commit was performed manually by the user.")
+
+                # Verification status badge
+                vr_badge_html = f'<span class="badge badge-{vr_cls}" style="font-size:0.58rem;">{vr_label}</span>'
+
+                st.markdown(
+                    f'<div class="release-summary">'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Commit Hash</span>'
+                    f'<span class="release-summary-val">{conf["commit_hash"]}</span></div>'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Hash Length</span>'
+                    f'<span class="release-summary-val">{hash_len} characters</span></div>'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Submitted by</span>'
+                    f'<span class="release-summary-val">{conf["confirmed_by"]}</span></div>'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Submitted at</span>'
+                    f'<span class="release-summary-val">{fmt_date(conf["confirmed_at"])}</span></div>'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Verification Status</span>'
+                    f'<span class="release-summary-val">{vr_badge_html}</span></div>'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Verification Method</span>'
+                    f'<span class="release-summary-val">{verification_label(conf)}</span></div>'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Provider</span>'
+                    f'<span class="release-summary-val">{provider_name}{"  (stub)" if is_stub else ""}</span></div>'
+                    f'<div class="release-summary-row"><span class="release-summary-key">Provider Message</span>'
+                    f'<span class="release-summary-val" style="font-family:Inter,sans-serif;font-weight:400;font-size:0.78rem;">{provider_msg}</span></div>'
+                    f'<div style="padding:6px 0 2px;font-size:0.65rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;">'
+                    f'// {trust_note}</div>'
+                    f'</div>', unsafe_allow_html=True)
+
+                # --- Jira Record ---
+                st.markdown('<div class="sec">Jira Integration Record</div>', unsafe_allow_html=True)
+                if jira_key:
+                    jira_url_display = jira_url or "—"
+                    st.markdown(
+                        f'<div class="release-summary" style="border-left:2px solid var(--indigo-accent);">'
+                        f'<div class="release-summary-row"><span class="release-summary-key">Status</span>'
+                        f'<span class="release-summary-val"><span class="badge badge-published" style="font-size:0.58rem;">CREATED</span></span></div>'
+                        f'<div class="release-summary-row"><span class="release-summary-key">Epic Key</span>'
+                        f'<span class="release-summary-val">{jira_key}</span></div>'
+                        f'<div class="release-summary-row"><span class="release-summary-key">Title</span>'
+                        f'<span class="release-summary-val" style="font-family:Inter,sans-serif;">{jira_title or "\u2014"}</span></div>'
+                        f'<div class="release-summary-row"><span class="release-summary-key">URL</span>'
+                        f'<span class="release-summary-val" style="font-size:0.72rem;">{jira_url_display}</span></div>'
+                        f'<div class="release-summary-row"><span class="release-summary-key">Trigger</span>'
+                        f'<span class="release-summary-val">On commit confirmation (automatic)</span></div>'
+                        f'</div>', unsafe_allow_html=True)
+                else:
+                    # Jira was not created — show structured explanation
+                    st.markdown(
+                        f'<div class="release-summary" style="border-left:2px solid var(--amber-accent);">'
+                        f'<div class="release-summary-row"><span class="release-summary-key">Status</span>'
+                        f'<span class="release-summary-val"><span class="badge badge-{j_cls}" style="font-size:0.58rem;">'
+                        f'{"STUB MODE" if j_status_key == "stub" else "FAILED"}</span></span></div>'
+                        f'<div class="release-summary-row"><span class="release-summary-key">Reason</span>'
+                        f'<span class="release-summary-val" style="font-family:Inter,sans-serif;font-weight:400;">'
+                        f'{"Jira integration is in stub mode — no JIRA_API_TOKEN configured in backend environment" if j_status_key == "stub" else "Jira epic creation was attempted but failed — check backend logs"}'
+                        f'</span></div>'
+                        f'<div class="release-summary-row"><span class="release-summary-key">Resolution</span>'
+                        f'<span class="release-summary-val" style="font-family:Inter,sans-serif;font-weight:400;">'
+                        f'{"Configure JIRA_API_TOKEN, JIRA_BASE_URL, and JIRA_PROJECT_KEY in backend env to enable" if j_status_key == "stub" else "Retry by re-running the confirm flow or contact admin"}'
+                        f'</span></div>'
+                        f'</div>', unsafe_allow_html=True)
+
+                # --- Jira Payload Preview (what would be sent) ---
+                type_label = "Sprint Release" if rel["release_type"] == "sprint" else "Hot Fix"
+                with st.expander("Jira Epic Payload Preview"):
+                    st.markdown(
+                        '<div style="font-size:0.68rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;'
+                        'margin-bottom:8px;">// structured data that was or would be sent to Jira</div>',
+                        unsafe_allow_html=True)
+                    payload_lines = (
+                        f'project_key: $JIRA_PROJECT_KEY\n'
+                        f'issue_type:  Epic\n'
+                        f'severity:    SEV-3 (always)\n'
+                        f'summary:     [Detection] {type_label} v{rel["version"]}\n'
+                        f'---\n'
+                        f'version:     {rel["version"]}\n'
+                        f'type:        {type_label}\n'
+                        f'rules:       {n_rules}\n'
+                        f'commit:      {conf["commit_hash"]}\n'
+                        f'confirmed:   {conf["confirmed_by"]}\n'
+                    )
+                    st.code(payload_lines, language="yaml")
+
+                # --- Release Audit Trail ---
+                st.markdown('<div class="sec">Release Audit Trail</div>', unsafe_allow_html=True)
+                ar = api_get("/api/history/audit?entity_type=release&limit=30")
+                if ar.ok:
+                    all_audit = ar.json()
+                    rel_audit = [e for e in all_audit if e.get("entity_id") == release_id]
+                    if rel_audit:
+                        for entry in rel_audit:
+                            action_raw = entry["action"]
+                            action = action_raw.replace("_", " ")
+                            actor = entry.get("actor", "?")
+                            ts = entry["created_at"][:19].replace("T", " ")
+                            details = entry.get("details", {})
+                            dot_color, _icon = audit_event_style(action_raw)
+                            # Show key details inline
+                            detail_parts = []
+                            if details.get("commit_hash"):
+                                detail_parts.append(f'hash: {details["commit_hash"][:10]}')
+                            if details.get("verification_method"):
+                                detail_parts.append(f'method: {details["verification_method"]}')
+                            if details.get("epic_key"):
+                                detail_parts.append(f'epic: {details["epic_key"]}')
+                            if "stub" in details:
+                                detail_parts.append("stub" if details["stub"] else "live")
+                            detail_html = (
+                                f'<span style="color:var(--text-dim);font-size:0.62rem;font-family:JetBrains Mono,monospace;'
+                                f'margin-left:8px;">{" · ".join(detail_parts)}</span>'
+                            ) if detail_parts else ""
+
+                            st.markdown(
+                                f'<div class="activity-item">'
+                                f'<span class="activity-dot" style="background:{dot_color};"></span>'
+                                f'<span class="activity-text"><b style="color:var(--text-primary);">{actor}</b> {action}{detail_html}</span>'
+                                f'<span class="activity-time">{ts}</span>'
+                                f'</div>', unsafe_allow_html=True)
+                    else:
+                        st.markdown(
+                            '<div style="color:var(--text-dim);font-size:0.72rem;font-family:JetBrains Mono,monospace;'
+                            'padding:8px 0;">// no audit entries found for this release</div>',
+                            unsafe_allow_html=True)
+            else:
+                st.markdown(
+                    '<div style="background:rgba(234,179,8,0.04);border:1px solid rgba(234,179,8,0.15);'
+                    'border-radius:var(--radius-sharp);padding:16px 20px;margin:8px 0;text-align:center;">'
+                    '<div style="color:var(--amber-accent);font-size:0.82rem;font-weight:600;margin-bottom:4px;">'
+                    'No Confirmation Record</div>'
+                    '<div style="color:var(--text-dim);font-size:0.75rem;">'
+                    'This release is marked as published but has no confirmation record. '
+                    'This may indicate it was published via a legacy process or seed data.</div>'
+                    '</div>', unsafe_allow_html=True)
+
+    # -- TAB: Changes --
+    with tab_changes:
+        if diff and diff.get("entries"):
+            entries = diff["entries"]
+            n_added = sum(1 for e in entries if e["change_type"] == "added")
+            n_modified = sum(1 for e in entries if e["change_type"] == "modified")
+            n_removed = sum(1 for e in entries if e["change_type"] == "removed")
+            n_unchanged = len(items) - n_added - n_modified - n_removed
+            prev = diff.get("previous_version")
+            if prev:
+                st.caption(f"Compared to v{prev}")
+            st.markdown(
+                f'<div class="diff-summary">'
+                f'<span class="diff-chip diff-added">+{n_added} added</span>'
+                f'<span class="diff-chip diff-modified">~{n_modified} modified</span>'
+                f'<span class="diff-chip diff-removed">&minus;{n_removed} removed</span>'
+                f'<span class="diff-chip diff-unchanged">{n_unchanged} unchanged</span>'
+                f'</div>',
+                unsafe_allow_html=True)
+
+        changed = [i for i in items if i.get("change_type") in ("added", "modified", "removed")]
+        unch = [i for i in items if i.get("change_type") not in ("added", "modified", "removed")]
+
+        if changed:
+            st.markdown(f'<div class="sec">Changed Rules ({len(changed)})</div>', unsafe_allow_html=True)
+            for item in changed:
+                ct = item.get("change_type", "")
+                st.markdown(
+                    f'<div class="rule-item">'
+                    f'{change_sym(ct)}'
+                    f'<span class="rule-name">{item["rule_name"]}</span>'
+                    f'<span class="rule-fmt">{item["rule_format"]}</span>'
+                    f'<span style="color:var(--text-dim);font-size:0.75rem;margin-left:auto;font-family:JetBrains Mono,monospace;">{ct}</span>'
+                    f'</div>', unsafe_allow_html=True)
+
+        if unch:
+            with st.expander(f"Unchanged rules ({len(unch)})"):
+                for item in unch:
+                    st.markdown(
+                        f'<div class="rule-item">'
+                        f'{change_sym("unchanged")}'
+                        f'<span class="rule-name">{item["rule_name"]}</span>'
+                        f'<span class="rule-fmt">{item["rule_format"]}</span>'
+                        f'</div>', unsafe_allow_html=True)
+
+        if not changed and not unch:
+            st.caption("No rules in this release.")
+
+    # -- TAB: Details --
+    with tab_meta:
+        if rel.get("ai_summary"):
+            st.markdown('<div class="sec">AI Summary</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div style="font-size:0.72rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;margin-bottom:8px;">'
+                '// generated from deterministic release data</div>',
+                unsafe_allow_html=True)
+            st.markdown(rel["ai_summary"])
+
+        vp = meta.get("version_proposal")
+        if vp:
+            st.markdown('<div class="sec">Version Proposal</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="release-summary">'
+                f'<div class="release-summary-row"><span class="release-summary-key">Previous</span>'
+                f'<span class="release-summary-val">{vp.get("current_version") or "none"}</span></div>'
+                f'<div class="release-summary-row"><span class="release-summary-key">Proposed</span>'
+                f'<span class="release-summary-val">{vp.get("proposed_version")}</span></div>'
+                f'<div class="release-summary-row"><span class="release-summary-key">Reasoning</span>'
+                f'<span class="release-summary-val" style="font-family:Inter,sans-serif;font-weight:400;">{vp.get("reasoning", "")}</span></div>'
+                f'</div>', unsafe_allow_html=True)
+
+        pe = meta.get("parse_errors")
+        if pe:
+            st.markdown('<div class="sec">Parse Warnings</div>', unsafe_allow_html=True)
+            for err in pe:
+                st.warning(err)
+
+
+# ---------------------------------------------------------------------------
+# History
+# ---------------------------------------------------------------------------
+
+def history_page():
+    page_header("Release History", "// archive of all detection rule releases")
+
+    fc1, fc2, fc3, _ = st.columns([1, 1, 1, 1])
+    with fc1:
+        months = st.selectbox("Time Range", [3, 6, 12], index=1,
+                              format_func=lambda x: f"Last {x} months")
+    with fc2:
+        h_type = st.selectbox("Type", ["All Types", "Sprint", "Hot Fix"], key="h_type")
+    with fc3:
+        h_status = st.selectbox("Status", ["All Statuses", "Published", "Awaiting Commit", "Draft", "Failed"],
+                                key="h_status")
+
+    resp = api_get(f"/api/history/releases?months={months}")
+    if not resp.ok:
+        st.error("Failed to load history")
+        return
+    releases = resp.json()
+
+    if h_type == "Sprint":
+        releases = [x for x in releases if x["release_type"] == "sprint"]
+    elif h_type == "Hot Fix":
+        releases = [x for x in releases if x["release_type"] == "hot_fix"]
+    if h_status == "Published":
+        releases = [x for x in releases if x["status"] == "published"]
+    elif h_status == "Awaiting Commit":
+        releases = [x for x in releases if x["status"] == "pending_publish"]
+    elif h_status == "Draft":
+        releases = [x for x in releases if x["status"] == "draft"]
+    elif h_status == "Failed":
+        releases = [x for x in releases if x["status"] == "failed"]
+
+    if not releases:
+        st.markdown(
+            '<div class="empty-state">'
+            '<div class="empty-state-title">No releases match these filters</div>'
+            '<div class="empty-state-sub">Try extending the time range or changing filter settings</div>'
+            '</div>', unsafe_allow_html=True)
+        return
+
+    pub_count = sum(1 for x in releases if x["status"] == "published")
+    pend_count = sum(1 for x in releases if x["status"] == "pending_publish")
+    fail_count = sum(1 for x in releases if x["status"] == "failed")
+    total_rules = sum(x.get("item_count", 0) for x in releases)
+
+    mc1, mc2, mc3, mc4 = st.columns(4)
+    with mc1:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--purple-accent);">'
+            f'<div class="cyber-metric-value">{len(releases)}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-indigo"></span>Total</div>'
+            f'</div>', unsafe_allow_html=True)
+    with mc2:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--green-accent);">'
+            f'<div class="cyber-metric-value">{pub_count}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-green"></span>Published</div>'
+            f'</div>', unsafe_allow_html=True)
+    with mc3:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--amber-accent);">'
+            f'<div class="cyber-metric-value">{pend_count}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-amber"></span>Awaiting Commit</div>'
+            f'</div>', unsafe_allow_html=True)
+    with mc4:
+        st.markdown(
+            f'<div class="cyber-metric" style="--metric-color:var(--red-accent);">'
+            f'<div class="cyber-metric-value">{fail_count}</div>'
+            f'<div class="cyber-metric-label"><span class="cyber-metric-dot dot-red"></span>Failed</div>'
+            f'</div>', unsafe_allow_html=True)
+
+    st.markdown('<div class="sec">Timeline</div>', unsafe_allow_html=True)
+    for rel in releases:
+        accent = ("card-accent-pending" if rel["status"] == "pending_publish" else
+                  ("card-accent-hotfix" if rel["release_type"] == "hot_fix" else
+                   ("card-accent-failed" if rel["status"] == "failed" else "")))
+        col1, col2 = st.columns([6, 1])
+        with col1:
+            jira = rel.get("jira_epic_key") or ""
+            jira_html = f'<span style="font-family:JetBrains Mono,monospace;font-size:0.65rem;color:var(--text-dim);margin-left:6px;">{jira}</span>' if jira else ""
+            st.markdown(
+                f'<div class="card {accent}" style="display:flex;align-items:center;justify-content:space-between;">'
+                f'<div>'
+                f'<b style="color:var(--text-primary);font-family:JetBrains Mono,monospace;">v{rel["version"]}</b>'
+                f'&nbsp;&nbsp;{status_badge(rel["status"], rel)}&nbsp;{type_badge(rel["release_type"])}{jira_html}'
+                f'&nbsp;&nbsp;<span style="color:var(--text-secondary);font-size:0.78rem;">'
+                f'{rel["item_count"]} rules &middot; {rel.get("created_by","?")}</span>'
+                f'</div>'
+                f'<span style="color:var(--text-dim);font-size:0.75rem;font-family:JetBrains Mono,monospace;">{fmt_date(rel["created_at"])}</span>'
+                f'</div>', unsafe_allow_html=True)
+        with col2:
+            if st.button("Open", key=f"h_{rel['id']}", use_container_width=True):
+                nav_to("release_detail", release_id=rel["id"])
+
+    # Audit log — styled consistently with dashboard activity feed
+    st.markdown('<div class="sec">Audit Log</div>', unsafe_allow_html=True)
+    ar = api_get("/api/history/audit?limit=30")
+    if ar.ok:
+        audit_entries = ar.json()
+        if not audit_entries:
+            st.markdown(
+                '<div style="color:var(--text-dim);font-size:0.78rem;padding:16px 0;text-align:center;">'
+                '<span style="font-family:JetBrains Mono,monospace;color:var(--purple-accent);opacity:0.4;">&#8226;</span>'
+                'no audit entries</div>', unsafe_allow_html=True)
+        for entry in audit_entries:
+            action = entry["action"].replace("_", " ")
+            actor = entry.get("actor", "?")
+            ts = entry["created_at"][:19].replace("T", " ")
+            dot_color, _icon = audit_event_style(entry["action"])
+            st.markdown(
+                f'<div class="activity-item">'
+                f'<span class="activity-dot" style="background:{dot_color};"></span>'
+                f'<span class="activity-text"><b style="color:var(--text-primary);">{actor}</b> {action}</span>'
+                f'<span class="activity-time">{ts}</span>'
+                f'</div>', unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# Compare — "Diff Workspace" layout from Stitch
+# ---------------------------------------------------------------------------
+
+def compare_page():
+    page_header("Compare Releases", "// diff console — baseline vs target comparison")
+
+    resp = api_get("/api/releases/?limit=50")
+    if not resp.ok:
+        st.error("Failed to load releases")
+        return
+    releases = resp.json()
+
+    if len(releases) < 2:
+        st.markdown(
+            '<div class="empty-state">'
+            '<div class="empty-state-title">Not enough releases to compare</div>'
+            '<div class="empty-state-sub">Create at least two releases first</div>'
+            '</div>', unsafe_allow_html=True)
+        return
+
+    opts = []
+    id_map = {}
+    for rel in releases:
+        label = (f'v{rel["version"]}  \u2014  '
+                 f'{rel["status"].replace("_"," ").title()}  \u2014  '
+                 f'{rel["item_count"]} rules  ({fmt_date(rel["created_at"])})')
+        opts.append(label)
+        id_map[label] = rel
+
+    # --- Selector row ---
+    col1, col_arrow, col2 = st.columns([5, 1, 5])
+    with col1:
+        st.markdown('<span style="font-size:0.62rem;font-family:JetBrains Mono,monospace;'
+                    'text-transform:uppercase;letter-spacing:0.12em;color:var(--indigo-accent);'
+                    'font-weight:700;">Baseline</span>', unsafe_allow_html=True)
+        a_label = st.selectbox("Baseline", opts, index=min(1, len(opts) - 1),
+                               key="cmp_a", label_visibility="collapsed")
+    with col_arrow:
+        st.markdown('<div class="cmp-arrow" style="padding-top:22px;">\u2192</div>', unsafe_allow_html=True)
+    with col2:
+        st.markdown('<span style="font-size:0.62rem;font-family:JetBrains Mono,monospace;'
+                    'text-transform:uppercase;letter-spacing:0.12em;color:var(--green-accent);'
+                    'font-weight:700;">Target</span>', unsafe_allow_html=True)
+        b_label = st.selectbox("Target", opts, index=0,
+                               key="cmp_b", label_visibility="collapsed")
+
+    rel_a = id_map[a_label]
+    rel_b = id_map[b_label]
+
+    if rel_a["id"] == rel_b["id"]:
+        st.info("Select two different releases to compare.")
+        return
+
+    cache_key = f'{rel_a["id"]}_{rel_b["id"]}'
+    if st.session_state.get("_cmp_cache_key") != cache_key:
+        st.session_state.pop("compare_result", None)
+        st.session_state._cmp_cache_key = cache_key
+
+    if st.button("Run Comparison", type="primary", use_container_width=True):
+        with st.spinner("Computing diff..."):
+            cr = api_get(f'/api/compare/{rel_a["id"]}/{rel_b["id"]}')
+            if not cr.ok:
+                st.error("Compare failed")
+                return
+            st.session_state.compare_result = cr.json()
+            st.rerun()
+
+    result = st.session_state.get("compare_result")
+    if not result:
+        return
+
+    ra = result["release_a"]
+    rb = result["release_b"]
+    n_added = len(result["added"])
+    n_mod = len(result["modified"])
+    n_rem = len(result["removed"])
+    n_total = n_added + n_mod + n_rem
+
+    # --- Summary bar ---
+    st.markdown(
+        f'<div class="cmp-summary-bar">'
+        f'<span class="sum-icon">\u25B6</span>'
+        f'v{ra["version"]} \u2192 v{rb["version"]} &mdash; '
+        f'<span style="color:var(--green-accent);">+{n_added}</span>&nbsp;'
+        f'<span style="color:var(--amber-accent);">~{n_mod}</span>&nbsp;'
+        f'<span style="color:var(--red-accent);">-{n_rem}</span>&nbsp;'
+        f'({n_total} total changes)'
+        f'</div>', unsafe_allow_html=True)
+
+    # --- Version header cards (enriched) ---
+    def _cmp_card(role_label, role_cls, r):
+        jira = r.get("jira_epic_key")
+        jira_html = f'<span class="cmp-meta-item" style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--indigo-accent);">{jira}</span>' if jira else ""
+        created_by = r.get("created_by", "")
+        by_html = f'<span class="cmp-meta-item" style="color:var(--text-dim);">{created_by}</span>' if created_by else ""
+        return (
+            f'<div class="cmp-header {role_cls}">'
+            f'<div class="cmp-label">{role_label}</div>'
+            f'<div class="cmp-version">v{r["version"]}</div>'
+            f'<div class="cmp-meta">'
+            f'<span class="cmp-meta-item">{status_badge(r["status"])}</span>'
+            f'<span class="cmp-meta-item">{type_badge(r["release_type"])}</span>'
+            f'<span class="cmp-meta-item" style="color:var(--text-dim);">{r["item_count"]} rules</span>'
+            f'{jira_html}'
+            f'</div>'
+            f'<div class="cmp-meta" style="margin-top:4px;">'
+            f'<span class="cmp-meta-item" style="color:var(--text-dim);">{fmt_date(r["created_at"])}</span>'
+            f'{by_html}'
+            f'</div>'
+            f'</div>'
+        )
+
+    st.markdown("")
+    hc1, hc2 = st.columns(2)
+    with hc1:
+        st.markdown(_cmp_card("Baseline", "cmp-baseline", ra), unsafe_allow_html=True)
+    with hc2:
+        st.markdown(_cmp_card("Target", "cmp-target", rb), unsafe_allow_html=True)
+
+    # --- Diff stat chips ---
+    st.markdown(
+        f'<div style="display:flex;gap:8px;margin:16px 0 8px;">'
+        f'<div class="diff-stat-chip stat-added">+ {n_added} Added</div>'
+        f'<div class="diff-stat-chip stat-modified">~ {n_mod} Modified</div>'
+        f'<div class="diff-stat-chip stat-removed">&minus; {n_rem} Removed</div>'
+        f'</div>', unsafe_allow_html=True)
+
+    if n_total == 0:
+        st.markdown(
+            '<div class="empty-state" style="margin-top:24px;">'
+            '<div class="empty-state-title">Identical rule sets</div>'
+            '<div class="empty-state-sub">No differences found between these releases</div>'
+            '</div>', unsafe_allow_html=True)
+        return
+
+    # --- Diff sections (grouped panels) ---
+    def _render_diff_section(section_type, items, sym, is_item_out=True):
+        """Render a collapsible diff section panel."""
+        if not items:
+            return
+        label_map = {"added": "Added", "modified": "Modified", "removed": "Removed"}
+        icon_map = {"added": "+", "modified": "~", "removed": "\u2212"}
+        rows = ""
+        for item in items:
+            name = item["rule_name"]
+            fmt = item.get("rule_format", item.get("format", ""))
+            fmt_html = f'<span class="rule-fmt">{fmt}</span>' if fmt else ""
+            # Show hash snippet for modified items
+            hash_html = ""
+            if section_type == "modified" and item.get("old_hash") and item.get("new_hash"):
+                old_h = item["old_hash"][:8]
+                new_h = item["new_hash"][:8]
+                hash_html = (f'<span class="diff-rule-hash">'
+                             f'{old_h} \u2192 {new_h}</span>')
+            elif is_item_out and item.get("content_hash"):
+                hash_html = f'<span class="diff-rule-hash">{item["content_hash"][:8]}</span>'
+            rows += (
+                f'<div class="diff-rule rule-{section_type}">'
+                f'<div class="diff-rule-indicator">{icon_map[section_type]}</div>'
+                f'<div class="diff-rule-name">{name}</div>'
+                f'{fmt_html}'
+                f'{hash_html}'
+                f'</div>'
+            )
+        st.markdown(
+            f'<div class="diff-section section-{section_type}">'
+            f'<div class="diff-section-header">'
+            f'<div class="diff-section-title">{icon_map[section_type]} {label_map[section_type]}</div>'
+            f'<div class="diff-section-count">{len(items)}</div>'
+            f'</div>'
+            f'<div class="diff-section-body">{rows}</div>'
+            f'</div>', unsafe_allow_html=True)
+
+    _render_diff_section("added", result["added"], "+", is_item_out=True)
+    _render_diff_section("modified", result["modified"], "~", is_item_out=False)
+    _render_diff_section("removed", result["removed"], "\u2212", is_item_out=True)
+
+
+# ---------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------
+
+def admin_page():
+    page_header("Admin", "// engine and repository configuration")
+
+    if st.session_state.get("role") != "admin":
+        st.error("Admin access required.")
+        return
+
+    tab_engines, tab_repos, tab_settings = st.tabs(["Engines", "Repositories", "Settings"])
+
+    with tab_engines:
+        er = api_get("/api/admin/engines")
+        if er.ok:
+            engines = er.json()
+            engine_count = len(engines)
+
+            st.markdown(
+                f'<div class="config-section">'
+                f'<div class="config-section-header">'
+                f'<div class="config-section-title">'
+                f'<span style="color:var(--purple-accent);width:16px;height:16px;display:inline-flex;">{ICON_TERMINAL}</span>'
+                f'Detection Engines</div>'
+                f'<span class="config-section-count">{engine_count} configured</span>'
+                f'</div>', unsafe_allow_html=True)
+
+            if not engines:
+                st.markdown(
+                    '<div style="padding:24px 20px;text-align:center;color:var(--text-dim);font-size:0.78rem;">'
+                    '<span style="font-family:JetBrains Mono,monospace;color:var(--purple-accent);opacity:0.4;">&#8226;</span>'
+                    'no engines configured</div>', unsafe_allow_html=True)
+
+            items_html = ""
+            for eng in engines:
+                fmts = eng.get("supported_formats", [])
+                fmts_html = "".join(f'<span class="rule-fmt" style="margin-left:4px;">{f}</span>' for f in fmts) if fmts else '<span style="color:var(--text-dim);font-size:0.72rem;">no formats</span>'
+                desc = eng.get("description", "")
+                items_html += (
+                    f'<div class="config-item">'
+                    f'<div class="config-icon config-icon-engine">'
+                    f'<span style="width:16px;height:16px;display:inline-flex;">{ICON_TERMINAL}</span>'
+                    f'</div>'
+                    f'<div style="flex:1;min-width:0;">'
+                    f'<div class="config-name">{eng["name"]}</div>'
+                    f'{"<div class=config-desc>" + desc + "</div>" if desc else ""}'
+                    f'</div>'
+                    f'<div class="config-tags">{fmts_html}</div>'
+                    f'</div>'
+                )
+
+            st.markdown(items_html + '</div>', unsafe_allow_html=True)
+
+        with st.expander("Add Engine"):
+            with st.form("add_engine"):
+                name = st.text_input("Name")
+                desc = st.text_input("Description")
+                if st.form_submit_button("Create", type="primary"):
+                    resp = api_post_json("/api/admin/engines", {"name": name, "description": desc})
+                    if resp and resp.ok:
+                        st.rerun()
+
+    with tab_repos:
+        rr = api_get("/api/admin/repositories")
+        if rr.ok:
+            repos = rr.json()
+            repo_count = len(repos)
+
+            st.markdown(
+                f'<div class="config-section">'
+                f'<div class="config-section-header">'
+                f'<div class="config-section-title">'
+                f'<span style="color:var(--indigo-accent);width:16px;height:16px;display:inline-flex;">{ICON_GIT}</span>'
+                f'Git Repositories</div>'
+                f'<span class="config-section-count">{repo_count} configured</span>'
+                f'</div>', unsafe_allow_html=True)
+
+            if not repos:
+                st.markdown(
+                    '<div style="padding:24px 20px;text-align:center;color:var(--text-dim);font-size:0.78rem;">'
+                    '<span style="font-family:JetBrains Mono,monospace;color:var(--purple-accent);opacity:0.4;">&#8226;</span>'
+                    'no repositories configured</div>', unsafe_allow_html=True)
+
+            items_html = ""
+            for repo in repos:
+                url = repo.get("url", "")
+                url_display = url if len(url) < 50 else url[:47] + "..."
+                items_html += (
+                    f'<div class="config-item">'
+                    f'<div class="config-icon config-icon-repo">'
+                    f'<span style="width:16px;height:16px;display:inline-flex;">{ICON_GIT}</span>'
+                    f'</div>'
+                    f'<div style="flex:1;min-width:0;">'
+                    f'<div class="config-name">{repo["name"]}</div>'
+                    f'<div class="config-desc" style="font-family:JetBrains Mono,monospace;font-size:0.72rem;">{url_display}</div>'
+                    f'</div>'
+                    f'<span class="badge badge-published" style="font-size:0.58rem;">ACTIVE</span>'
+                    f'</div>'
+                )
+
+            st.markdown(items_html + '</div>', unsafe_allow_html=True)
+
+        with st.expander("Add Repository"):
+            with st.form("add_repo"):
+                name = st.text_input("Name", key="repo_name")
+                url = st.text_input("URL", key="repo_url")
+                if st.form_submit_button("Create", type="primary"):
+                    resp = api_post_json("/api/admin/repositories", {"name": name, "url": url})
+                    if resp and resp.ok:
+                        st.rerun()
+
+    with tab_settings:
+        # Trust Boundary — the core product rule
+        st.markdown(
+            f'<div class="config-section">'
+            f'<div class="config-section-header">'
+            f'<div class="config-section-title">'
+            f'<span style="color:var(--purple-accent);width:16px;height:16px;display:inline-flex;">{ICON_SHIELD}</span>'
+            f'Trust Boundary</div>'
+            f'<span class="badge badge-published" style="font-size:0.58rem;">ENFORCED</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Git Operations</div>'
+            f'<div class="config-desc">This system never executes <code style="font-family:JetBrains Mono,monospace;font-size:0.72rem;color:var(--purple-accent);">git commit</code> or <code style="font-family:JetBrains Mono,monospace;font-size:0.72rem;color:var(--purple-accent);">git push</code>. All git operations are human-owned and executed by the user in their own terminal.</div>'
+            f'</div>'
+            f'<span class="badge badge-published" style="font-size:0.58rem;">IMMUTABLE</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Commit Hash Verification</div>'
+            f'<div class="config-desc">User provides commit hash after manual git commit. Verified as 7-64 hex characters (format-only). No remote repo connection or branch verification.</div>'
+            f'</div>'
+            f'<span class="badge badge-pending" style="font-size:0.58rem;">FORMAT ONLY</span>'
+            f'</div>'
+            f'<div style="padding:10px 20px 14px;font-size:0.68rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;line-height:1.6;">'
+            f'// this boundary cannot be overridden by any user role or configuration change<br>'
+            f'// prepare → user commits → user provides hash → system records → published</div>'
+            f'</div>', unsafe_allow_html=True)
+
+        # Commit Verification Configuration
+        st.markdown(
+            f'<div class="config-section">'
+            f'<div class="config-section-header">'
+            f'<div class="config-section-title">'
+            f'<span style="color:var(--purple-accent);width:16px;height:16px;display:inline-flex;">{ICON_SHIELD}</span>'
+            f'Commit Verification</div>'
+            f'<span class="config-section-count">stub provider</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Git Provider</div>'
+            f'<div class="config-desc">Determines how commit hashes are verified against a remote repository. '
+            f'Currently using <b style="color:var(--amber-accent);">StubGitProvider</b> — all hashes are accepted on format validation only.</div>'
+            f'</div>'
+            f'<span class="badge badge-draft" style="font-size:0.58rem;">STUB</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Verification Methods</div>'
+            f'<div class="config-desc">'
+            f'<code style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--green-accent);">format_only</code> hash passes regex · '
+            f'<code style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--green-accent);">provider_confirmed</code> remote verified · '
+            f'<code style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--amber-accent);">provider_unavailable</code> remote unreachable · '
+            f'<code style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--red-accent);">provider_mismatch</code> not found on remote'
+            f'</div>'
+            f'</div>'
+            f'<span class="badge badge-pending" style="font-size:0.58rem;">4 METHODS</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Verification Outcomes</div>'
+            f'<div class="config-desc">'
+            f'Accepted: format only, provider confirmed. '
+            f'Rejected: provider mismatch, validation failed, invalid state. '
+            f'Stored in <code style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--purple-accent);">verification_details</code> JSON.</div>'
+            f'</div>'
+            f'<span class="badge badge-sprint" style="font-size:0.58rem;">5 OUTCOMES</span>'
+            f'</div>'
+            f'<div style="padding:10px 20px 14px;font-size:0.68rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;line-height:1.6;">'
+            f'// stub provider always returns provider_unavailable → accepted on format<br>'
+            f'// to enable remote verification: implement GitHubAdapter or GitLabAdapter<br>'
+            f'// and call set_provider() in backend startup</div>'
+            f'</div>', unsafe_allow_html=True)
+
+        # Release Workflow Configuration
+        st.markdown(
+            f'<div class="config-section">'
+            f'<div class="config-section-header">'
+            f'<div class="config-section-title">'
+            f'<span style="color:var(--purple-accent);width:16px;height:16px;display:inline-flex;">{ICON_TERMINAL}</span>'
+            f'Release Workflow</div>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Release Lifecycle</div>'
+            f'<div class="config-desc">draft → pending_publish (awaiting commit) → published. Failed state available for error handling.</div>'
+            f'</div>'
+            f'<span class="badge badge-published" style="font-size:0.58rem;">ACTIVE</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Release Types</div>'
+            f'<div class="config-desc">Sprint releases (standard) and Hot Fix releases (emergency). Version auto-incremented based on type.</div>'
+            f'</div>'
+            f'<span class="badge badge-sprint" style="font-size:0.58rem;">2 TYPES</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Needs Attention Threshold</div>'
+            f'<div class="config-desc">Pending releases older than 48 hours are flagged as "Needs Attention" on the dashboard.</div>'
+            f'</div>'
+            f'<span class="badge badge-pending" style="font-size:0.58rem;">48H</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">AI Summaries</div>'
+            f'<div class="config-desc">Generated from deterministic release data (rule counts, formats, change types). Not an LLM source of truth.</div>'
+            f'</div>'
+            f'<span class="badge badge-sprint" style="font-size:0.58rem;">DETERMINISTIC</span>'
+            f'</div>'
+            f'</div>', unsafe_allow_html=True)
+
+        # Jira Integration
+        st.markdown(
+            f'<div class="config-section">'
+            f'<div class="config-section-header">'
+            f'<div class="config-section-title">'
+            f'<span style="color:var(--amber-accent);width:16px;height:16px;display:inline-flex;">{ICON_PACKAGE}</span>'
+            f'Jira Integration</div>'
+            f'<span class="config-section-count">stub mode</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Epic Creation Trigger</div>'
+            f'<div class="config-desc">Jira epics are created after user confirms commit hash (publish confirmation). Trigger: POST /releases/&lbrace;id&rbrace;/confirm.</div>'
+            f'</div>'
+            f'<span class="badge badge-draft" style="font-size:0.58rem;">STUB</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Field Mapping</div>'
+            f'<div class="config-desc">Version, release type, rule count, commit hash, and confirmed_by are mapped to Jira epic fields.</div>'
+            f'</div>'
+            f'<span class="badge badge-draft" style="font-size:0.58rem;">CONFIGURED</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">Project / Epic Key Prefix</div>'
+            f'<div class="config-desc">Currently using stub prefix DET-. Configure your Jira project key when connecting a real Jira instance.</div>'
+            f'</div>'
+            f'<span class="badge badge-draft" style="font-size:0.58rem;">DET-*</span>'
+            f'</div>'
+            f'<div style="padding:10px 20px 14px;font-size:0.68rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;line-height:1.6;">'
+            f'// stub mode: epics are generated locally with mock keys<br>'
+            f'// to connect: configure JIRA_URL, JIRA_PROJECT, and JIRA_API_TOKEN in backend env</div>'
+            f'</div>', unsafe_allow_html=True)
+
+        # Role Permissions
+        st.markdown(
+            f'<div class="config-section">'
+            f'<div class="config-section-header">'
+            f'<div class="config-section-title">'
+            f'<span style="color:var(--indigo-accent);width:16px;height:16px;display:inline-flex;">{ICON_LOCK}</span>'
+            f'Role Permissions</div>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">viewer</div>'
+            f'<div class="config-desc">Read-only access to dashboard, history, and compare. Cannot prepare or confirm releases.</div>'
+            f'</div>'
+            f'<span class="badge badge-draft" style="font-size:0.58rem;">READ ONLY</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">researcher</div>'
+            f'<div class="config-desc">Can upload rules, prepare releases, and confirm publish (provide commit hash).</div>'
+            f'</div>'
+            f'<span class="badge badge-pending" style="font-size:0.58rem;">PREPARE + CONFIRM</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">release_manager</div>'
+            f'<div class="config-desc">Same as researcher. Intended for team leads managing release cycles.</div>'
+            f'</div>'
+            f'<span class="badge badge-pending" style="font-size:0.58rem;">PREPARE + CONFIRM</span>'
+            f'</div>'
+            f'<div class="config-item">'
+            f'<div style="flex:1;">'
+            f'<div class="config-name" style="font-size:0.82rem;">admin</div>'
+            f'<div class="config-desc">Full access including engine/repository management and this settings page.</div>'
+            f'</div>'
+            f'<span class="badge badge-published" style="font-size:0.58rem;">FULL ACCESS</span>'
+            f'</div>'
+            f'</div>', unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main():
+    st.set_page_config(
+        page_title="Detection Engineering Hub",
+        page_icon="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237C3AED'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/></svg>",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+    inject_css()
+
+    if not st.session_state.get("token"):
+        login_page()
+        return
+
+    # Sidebar
+    with st.sidebar:
+        # Brand
+        st.markdown(
+            f'<div class="sidebar-brand">'
+            f'<div class="sidebar-logo"><span style="color:var(--purple-accent);">{ICON_SHIELD}</span></div>'
+            f'<div>'
+            f'<div class="sidebar-brand-name">Detection Engineering Hub</div>'
+            f'<div class="sidebar-brand-sub">// release_console</div>'
+            f'</div>'
+            f'</div>', unsafe_allow_html=True)
+
+        # User
+        uname = st.session_state.get("username", "?")
+        role = st.session_state.get("role", "?")
+        initial = uname[0].upper() if uname else "?"
+        st.markdown(
+            f'<div class="user-pill">'
+            f'<div class="user-avatar">{initial}</div>'
+            f'<div>'
+            f'<div class="user-name">{uname}</div>'
+            f'<span class="badge badge-role">{role}</span>'
+            f'</div>'
+            f'</div>', unsafe_allow_html=True)
+
+        current_page = st.session_state.get("page", "dashboard")
+        pages = ["dashboard", "upload", "history", "compare"]
+        labels = {"dashboard": "Dashboard", "upload": "New Release",
+                  "history": "History", "compare": "Compare"}
+        icons = {"dashboard": "\u25A0", "upload": "\u25B2",
+                 "history": "\u25CF", "compare": "\u25C6"}
+
+        if role not in ("researcher", "release_manager", "admin"):
+            pages = [p for p in pages if p != "upload"]
+        if role == "admin":
+            pages.append("admin")
+            labels["admin"] = "Admin"
+            icons["admin"] = "\u2699"
+
+        for p in pages:
+            is_active = (current_page == p) or (current_page == "release_detail" and p == "dashboard")
+            if is_active:
+                st.markdown(
+                    f'<div style="background:var(--purple-accent);color:#fff;font-weight:600;'
+                    f'border-radius:var(--radius-sharp);padding:0.5rem 0.75rem;font-size:0.875rem;'
+                    f'margin-bottom:6px;font-family:Inter,sans-serif;">'
+                    f'{icons.get(p, "")}  {labels[p]}</div>',
+                    unsafe_allow_html=True)
+            else:
+                if st.button(f"{icons.get(p, '')}  {labels[p]}", key=f"nav_{p}", use_container_width=True):
+                    st.session_state.pop("parse_result", None)
+                    st.session_state.pop("compare_result", None)
+                    st.session_state.pop("_cmp_cache_key", None)
+                    st.session_state.page = p
+                    st.rerun()
+
+        st.markdown("---")
+        if st.button("Sign Out", use_container_width=True):
+            for k in list(st.session_state.keys()):
+                del st.session_state[k]
+            st.rerun()
+
+    # Routing
+    route = {
+        "dashboard": dashboard_page,
+        "upload": upload_page,
+        "release_detail": release_detail_page,
+        "history": history_page,
+        "compare": compare_page,
+        "admin": admin_page,
+    }
+    route.get(st.session_state.get("page", "dashboard"), dashboard_page)()
+
+
+if __name__ == "__main__":
+    main()

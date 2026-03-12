@@ -1,0 +1,45 @@
+[
+  {
+    "name": "detect_suspicious_registry_modification",
+    "severity": "high",
+    "description": "Detects suspicious Windows registry modifications commonly used for persistence",
+    "mitre_attack": "T1547.001",
+    "log_source": "windows_sysmon",
+    "detection": {
+      "selection": {
+        "EventID": 13,
+        "TargetObject|contains": ["\\CurrentVersion\\Run", "\\CurrentVersion\\RunOnce"]
+      },
+      "condition": "selection"
+    }
+  },
+  {
+    "name": "detect_encoded_powershell_command",
+    "severity": "critical",
+    "description": "Detects Base64-encoded PowerShell commands often used by malware",
+    "mitre_attack": "T1059.001",
+    "log_source": "windows_sysmon",
+    "detection": {
+      "selection": {
+        "EventID": 1,
+        "CommandLine|contains": ["-EncodedCommand", "-enc ", "-e "]
+      },
+      "condition": "selection"
+    }
+  },
+  {
+    "name": "detect_unusual_scheduled_task",
+    "severity": "medium",
+    "description": "Detects creation of scheduled tasks from unusual paths",
+    "mitre_attack": "T1053.005",
+    "log_source": "windows_sysmon",
+    "detection": {
+      "selection": {
+        "EventID": 1,
+        "Image|endswith": "\\schtasks.exe",
+        "CommandLine|contains": "/create"
+      },
+      "condition": "selection"
+    }
+  }
+]
