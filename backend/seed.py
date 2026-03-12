@@ -49,10 +49,10 @@ def seed():
     db.flush()
 
     # --- Engines ---
-    bep = Engine(name="BEP", description="Behavioral Endpoint Protection detection rules", supported_formats=["sigma"])
-    fileless = Engine(name="Fileless", description="Fileless threat detection engine", supported_formats=["yara", "dotnet"])
-    vpp = Engine(name="VPP", description="Vulnerability Prevention Platform rules", supported_formats=["yara", "boss"])
-    vfp = Engine(name="VFP", description="Virtual File Protection engine", supported_formats=["yara"])
+    bep = Engine(name="BEP", description="Behavioral Endpoint Protection", supported_formats=["sigma"])
+    fileless = Engine(name="Fileless", description="Fileless detection engine", supported_formats=["yara", "dotnet"])
+    vpp = Engine(name="VPP", description="Variant Payload Prevention", supported_formats=["yara", "boss"])
+    vfp = Engine(name="VFP", description="Variant File Protection", supported_formats=["yara"])
     db.add_all([bep, fileless, vpp, vfp])
     db.flush()
 
