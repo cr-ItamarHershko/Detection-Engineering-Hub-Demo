@@ -28,24 +28,24 @@ CUSTOM_CSS = """
     --bg-surface: #FFFFFF;
     --bg-elevated: #F7F7F8;
     --bg-card: #FFFFFF;
-    --border-subtle: rgba(0,0,0,0.05);
-    --border-default: rgba(0,0,0,0.09);
-    --border-strong: rgba(0,0,0,0.15);
+    --border-subtle: rgba(0,0,0,0.06);
+    --border-default: rgba(0,0,0,0.10);
+    --border-strong: rgba(0,0,0,0.18);
     --border-neon: rgba(124,58,237,0.25);
-    --text-primary: #1E293B;
-    --text-secondary: #475569;
-    --text-muted: #64748B;
-    --text-dim: #94A3B8;
+    --text-primary: #1A202C;
+    --text-secondary: #3F4E63;
+    --text-muted: #566578;
+    --text-dim: #7B8BA2;
     --green-accent: #16A34A;
-    --green-glow: rgba(22,163,74,0.08);
+    --green-glow: rgba(22,163,74,0.10);
     --green-neon: none;
     --amber-accent: #D97706;
-    --amber-glow: rgba(217,119,6,0.06);
+    --amber-glow: rgba(217,119,6,0.08);
     --amber-neon: none;
     --orange-accent: #EA580C;
-    --orange-glow: rgba(234,88,12,0.06);
+    --orange-glow: rgba(234,88,12,0.08);
     --red-accent: #DC2626;
-    --red-glow: rgba(220,38,38,0.06);
+    --red-glow: rgba(220,38,38,0.08);
     --red-neon: none;
     --indigo-accent: #7C3AED;
     --indigo-glow: rgba(124,58,237,0.06);
@@ -53,11 +53,16 @@ CUSTOM_CSS = """
     --purple-accent: #7C3AED;
     --purple-soft: #8B5CF6;
     --purple-bg: rgba(124,58,237,0.06);
-    --purple-border: rgba(124,58,237,0.18);
+    --purple-border: rgba(124,58,237,0.20);
+    --sprint-accent: #6366F1;
+    --sprint-bg: rgba(99,102,241,0.07);
+    --sprint-border: rgba(99,102,241,0.20);
     --radius-sharp: 6px;
     --radius-card: 8px;
-    --shadow-card: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03);
-    --shadow-elevated: 0 4px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
+    --radius-badge: 4px;
+    --shadow-card: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-elevated: 0 4px 14px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.05);
+    --shadow-command: 0 2px 8px rgba(0,0,0,0.07), 0 1px 3px rgba(0,0,0,0.05);
 }
 
 html, body, [class*="css"] {
@@ -115,30 +120,30 @@ section[data-testid="stSidebar"] .stButton > button:hover {
     border-bottom: 1px solid var(--border-default);
 }
 .page-header h2 {
-    font-size: 1.25rem;
-    font-weight: 700;
+    font-size: 1.3rem;
+    font-weight: 800;
     color: var(--text-primary);
     margin: 0;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.03em;
 }
 .page-header-sub {
-    font-size: 0.78rem;
-    color: var(--text-dim);
-    margin-top: 3px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 4px;
     font-family: 'JetBrains Mono', monospace;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.02em;
 }
 
-/* ===== Badges — Clean enterprise pills ===== */
+/* ===== Badges — Enterprise status pills ===== */
 .badge {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     padding: 3px 10px;
-    border-radius: 4px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    border-radius: var(--radius-badge);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
     line-height: 1.5;
     vertical-align: middle;
     border: 1px solid transparent;
@@ -148,34 +153,34 @@ section[data-testid="stSidebar"] .stButton > button:hover {
 .badge svg { width: 12px; height: 12px; flex-shrink: 0; }
 
 .badge-published {
-    background: rgba(22,163,74,0.08);
+    background: rgba(22,163,74,0.10);
     color: #15803D;
-    border-color: rgba(22,163,74,0.2);
+    border-color: rgba(22,163,74,0.22);
 }
 .badge-pending {
-    background: rgba(217,119,6,0.08);
-    color: #B45309;
-    border-color: rgba(217,119,6,0.2);
+    background: rgba(217,119,6,0.10);
+    color: #92400E;
+    border-color: rgba(217,119,6,0.22);
 }
 .badge-draft {
-    background: rgba(100,116,139,0.08);
-    color: #64748B;
-    border-color: rgba(100,116,139,0.15);
+    background: rgba(100,116,139,0.10);
+    color: #475569;
+    border-color: rgba(100,116,139,0.20);
 }
 .badge-failed {
-    background: rgba(220,38,38,0.08);
-    color: #DC2626;
-    border-color: rgba(220,38,38,0.2);
+    background: rgba(220,38,38,0.10);
+    color: #B91C1C;
+    border-color: rgba(220,38,38,0.22);
 }
 .badge-hotfix {
-    background: rgba(234,88,12,0.08);
-    color: #C2410C;
-    border-color: rgba(234,88,12,0.2);
+    background: rgba(234,88,12,0.10);
+    color: #9A3412;
+    border-color: rgba(234,88,12,0.22);
 }
 .badge-sprint {
-    background: var(--purple-bg);
-    color: var(--purple-accent);
-    border-color: var(--purple-border);
+    background: var(--sprint-bg);
+    color: #4338CA;
+    border-color: var(--sprint-border);
 }
 .badge-role {
     background: var(--purple-bg);
@@ -219,7 +224,8 @@ section[data-testid="stSidebar"] .stButton > button:hover {
 }
 .cyber-metric-label {
     font-size: 0.72rem;
-    color: var(--text-muted);
+    font-weight: 600;
+    color: var(--text-secondary);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -265,11 +271,11 @@ section[data-testid="stSidebar"] .stButton > button:hover {
 /* ===== Section Label ===== */
 .sec {
     font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--text-muted);
+    font-weight: 800;
+    color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    margin: 28px 0 12px;
+    margin: 28px 0 14px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--border-default);
     display: flex;
@@ -301,10 +307,10 @@ section[data-testid="stSidebar"] .stButton > button:hover {
     border-color: var(--border-strong);
     box-shadow: var(--shadow-elevated);
 }
-.card-accent-pending { border-left: 2px solid var(--amber-accent); }
-.card-accent-published { border-left: 2px solid var(--green-accent); }
-.card-accent-hotfix { border-left: 2px solid var(--orange-accent); }
-.card-accent-failed { border-left: 2px solid var(--red-accent); }
+.card-accent-pending { border-left: 3px solid var(--amber-accent); }
+.card-accent-published { border-left: 3px solid var(--green-accent); }
+.card-accent-hotfix { border-left: 3px solid var(--orange-accent); }
+.card-accent-failed { border-left: 3px solid var(--red-accent); }
 
 /* ===== Stepper — Clean connected steps ===== */
 .stepper {
@@ -433,19 +439,20 @@ section[data-testid="stSidebar"] .stButton > button:hover {
 
 /* ===== Trust Boundary Banner ===== */
 .trust-banner {
-    background: rgba(217,119,6,0.04);
-    border: 1px solid rgba(217,119,6,0.15);
-    border-left: 3px solid var(--amber-accent);
+    background: rgba(217,119,6,0.05);
+    border: 1px solid rgba(217,119,6,0.18);
+    border-left: 4px solid var(--amber-accent);
     border-radius: var(--radius-card);
-    padding: 14px 18px;
-    color: #92400E;
+    padding: 16px 20px;
+    color: #78350F;
     font-size: 0.82rem;
     font-weight: 500;
-    margin: 8px 0 20px;
+    margin: 10px 0 22px;
     line-height: 1.6;
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 12px;
+    box-shadow: 0 1px 4px rgba(217,119,6,0.06);
 }
 .trust-banner b { color: #B45309; }
 .trust-icon { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; }
@@ -453,11 +460,11 @@ section[data-testid="stSidebar"] .stButton > button:hover {
 /* ===== Code/Command Panel — Professional code block ===== */
 .cmd-panel {
     background: var(--bg-surface);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-card);
     overflow: hidden;
-    margin: 8px 0 16px;
-    box-shadow: var(--shadow-card);
+    margin: 10px 0 18px;
+    box-shadow: var(--shadow-command);
 }
 .cmd-panel-header {
     display: flex;
@@ -501,14 +508,15 @@ section[data-testid="stSidebar"] .stButton > button:hover {
 /* ===== Success / Confirm Banners ===== */
 .success-banner {
     background: rgba(34,197,94,0.04);
-    border: 1px solid rgba(34,197,94,0.15);
-    border-left: 2px solid var(--green-accent);
+    border: 1px solid rgba(34,197,94,0.18);
+    border-left: 3px solid var(--green-accent);
     border-radius: var(--radius-card);
     padding: 16px 20px;
     margin-bottom: 20px;
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 12px;
+    box-shadow: 0 1px 4px rgba(22,163,74,0.06);
 }
 .success-banner b { color: var(--green-accent); }
 .confirm-card {
@@ -1073,16 +1081,16 @@ input[type="password"]::placeholder,
     overflow: hidden;
 }
 .data-table thead th {
-    padding: 10px 16px;
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: var(--text-muted);
+    padding: 11px 16px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-family: 'JetBrains Mono', monospace;
     text-align: left;
-    border-bottom: 1px solid var(--border-default);
-    background: #F8F9FB;
+    border-bottom: 2px solid var(--border-default);
+    background: #F4F5F7;
 }
 .data-table tbody tr {
     transition: background 0.1s ease;
@@ -1157,7 +1165,7 @@ header { visibility: hidden; }
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sharp);
-    margin-bottom: 4px;
+    margin-bottom: 5px;
     transition: all 0.15s ease;
     cursor: pointer;
 }
@@ -1170,15 +1178,15 @@ header { visibility: hidden; }
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 8px 16px;
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--text-muted);
+    padding: 9px 16px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-family: 'JetBrains Mono', monospace;
-    border-bottom: 1px solid var(--border-default);
-    margin-bottom: 4px;
+    border-bottom: 2px solid var(--border-default);
+    margin-bottom: 6px;
 }
 
 /* ===== Admin Config Panels ===== */
@@ -1195,12 +1203,12 @@ header { visibility: hidden; }
     align-items: center;
     justify-content: space-between;
     padding: 14px 20px;
-    background: rgba(148,163,184,0.02);
-    border-bottom: 1px solid var(--border-subtle);
+    background: #F4F5F7;
+    border-bottom: 1px solid var(--border-default);
 }
 .config-section-title {
     font-size: 0.78rem;
-    font-weight: 700;
+    font-weight: 800;
     color: var(--text-primary);
     display: flex;
     align-items: center;
@@ -1258,12 +1266,13 @@ header { visibility: hidden; }
 /* ===== Attention Card v2 ===== */
 .attention-card-v2 {
     background: var(--bg-surface);
-    border: 1px solid rgba(234,179,8,0.12);
+    border: 1px solid rgba(234,179,8,0.15);
     border-left: 3px solid var(--amber-accent);
     border-radius: var(--radius-card);
     padding: 16px 20px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     transition: all 0.15s ease;
+    box-shadow: var(--shadow-card);
 }
 .attention-card-v2:hover {
     background: rgba(217,119,6,0.03);
@@ -1288,11 +1297,11 @@ header { visibility: hidden; }
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 10px 14px;
+    padding: 11px 14px;
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sharp);
-    margin-bottom: 4px;
+    margin-bottom: 6px;
     font-size: 0.78rem;
     transition: all 0.1s ease;
     position: relative;
@@ -1314,21 +1323,21 @@ header { visibility: hidden; }
 .activity-icon-amber { background: rgba(234,179,8,0.1); color: var(--amber-accent); }
 .activity-icon-indigo { background: rgba(99,102,241,0.1); color: var(--indigo-accent); }
 
-/* ===== Command Panel v2 — Light grey code block ===== */
+/* ===== Command Panel v2 — Operationally important code block ===== */
 .cmd-panel-v2 {
-    background: #F3F4F6;
-    border: 1px solid var(--border-default);
+    background: #F1F2F5;
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-card);
     overflow: hidden;
-    margin: 10px 0 18px;
-    box-shadow: var(--shadow-card);
+    margin: 12px 0 20px;
+    box-shadow: var(--shadow-command);
 }
 .cmd-panel-v2-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 10px 18px;
-    background: #EBEDF0;
+    background: #E8EAF0;
     border-bottom: 1px solid var(--border-default);
 }
 .cmd-panel-v2-dots {
@@ -1340,9 +1349,9 @@ header { visibility: hidden; }
     border-radius: 50%;
 }
 .cmd-panel-v2-label {
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: var(--text-muted);
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     display: flex;
@@ -1351,7 +1360,7 @@ header { visibility: hidden; }
     font-family: 'JetBrains Mono', monospace;
 }
 .cmd-panel-v2-body {
-    padding: 16px 20px;
+    padding: 18px 22px;
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.8rem;
     line-height: 1.8;
@@ -1394,46 +1403,48 @@ header { visibility: hidden; }
 .wf-step-v2 {
     display: flex;
     gap: 18px;
-    padding: 18px 22px;
+    padding: 20px 22px;
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-card);
-    margin-bottom: 3px;
+    margin-bottom: 8px;
     transition: all 0.15s ease;
     position: relative;
+    box-shadow: var(--shadow-card);
 }
 .wf-step-v2-done {
     border-left: 3px solid var(--green-accent);
-    background: rgba(22,163,74,0.03);
+    background: rgba(22,163,74,0.025);
 }
 .wf-step-v2-active {
     border-left: 3px solid var(--purple-accent);
     background: rgba(124,58,237,0.03);
+    box-shadow: var(--shadow-elevated);
 }
 .wf-step-v2-upcoming {
     border-left: 3px solid var(--border-subtle);
-    opacity: 0.5;
+    opacity: 0.55;
 }
 .wf-connector {
     position: absolute;
     left: 31px;
-    bottom: -3px;
+    bottom: -8px;
     width: 2px;
-    height: 3px;
+    height: 8px;
     z-index: 2;
 }
-.wf-connector-done { background: rgba(22,163,74,0.3); }
-.wf-connector-active { background: rgba(124,58,237,0.3); }
+.wf-connector-done { background: rgba(22,163,74,0.25); }
+.wf-connector-active { background: rgba(124,58,237,0.25); }
 
 /* ===== Git Step v2 ===== */
 .git-step-v2 {
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 10px 0;
+    padding: 12px 0;
     border-bottom: 1px solid var(--border-subtle);
 }
-.git-step-v2:last-child { border-bottom: none; }
+.git-step-v2:last-child { border-bottom: none; padding-bottom: 4px; }
 .git-step-v2-num {
     display: flex;
     align-items: center;
@@ -1580,17 +1591,20 @@ header { visibility: hidden; }
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-card);
-    padding: 20px 24px;
+    padding: 18px 24px;
     margin: 12px 0;
+    box-shadow: var(--shadow-card);
 }
 .release-summary-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 0;
+    padding: 8px 0;
     font-size: 0.82rem;
+    border-bottom: 1px solid var(--border-subtle);
 }
-.release-summary-key { color: var(--text-muted); }
+.release-summary-row:last-child { border-bottom: none; }
+.release-summary-key { color: var(--text-muted); font-weight: 500; }
 .release-summary-val { color: var(--text-primary); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
 
 /* ===== Activity Strip ===== */
@@ -1674,10 +1688,7 @@ header { visibility: hidden; }
 [data-testid="stAlert"] {
     border-radius: var(--radius-card) !important;
 }
-/* Config section header — visible on light bg */
-.config-section-header {
-    background: #F8F9FB !important;
-}
+/* Config section header override removed — handled in main CSS */
 </style>
 
 <script>
@@ -2249,7 +2260,7 @@ def dashboard_page():
                 dot_color, icon_svg = audit_event_style(entry["action"])
                 st.markdown(
                     f'<div class="activity-item-v2">'
-                    f'<span style="width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;'
+                    f'<span style="width:24px;height:24px;border-radius:var(--radius-sharp);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;'
                     f'background:color-mix(in srgb, {dot_color} 12%, transparent);color:{dot_color};">'
                     f'<span style="width:12px;height:12px;display:inline-flex;">{icon_svg}</span></span>'
                     f'<div style="flex:1;min-width:0;">'
@@ -2599,9 +2610,9 @@ def release_detail_page():
                 f'<div class="cmd-panel-v2-header">'
                 f'<div style="display:flex;align-items:center;gap:12px;">'
                 f'<div class="cmd-panel-v2-dots">'
-                f'<span style="background:#94A3B8;"></span>'
-                f'<span style="background:#94A3B8;"></span>'
-                f'<span style="background:#94A3B8;"></span>'
+                f'<span style="background:var(--text-dim);"></span>'
+                f'<span style="background:var(--text-dim);"></span>'
+                f'<span style="background:var(--text-dim);"></span>'
                 f'</div>'
                 f'<span class="cmd-panel-v2-label">Suggested Commit Message</span>'
                 f'</div>'
@@ -2629,13 +2640,13 @@ def release_detail_page():
                 f'<div class="cmd-panel-v2-header">'
                 f'<div style="display:flex;align-items:center;gap:12px;">'
                 f'<div class="cmd-panel-v2-dots">'
-                f'<span style="background:#94A3B8;"></span>'
-                f'<span style="background:#94A3B8;"></span>'
-                f'<span style="background:#94A3B8;"></span>'
+                f'<span style="background:var(--text-dim);"></span>'
+                f'<span style="background:var(--text-dim);"></span>'
+                f'<span style="background:var(--text-dim);"></span>'
                 f'</div>'
                 f'<span class="cmd-panel-v2-label">Git Commands</span>'
                 f'</div>'
-                f'<span class="cmd-panel-v2-label" style="color:var(--indigo-accent);font-size:0.6rem;background:rgba(99,102,241,0.08);padding:2px 8px;border-radius:var(--radius-sharp);border:1px solid rgba(124,58,237,0.2);">BASH</span>'
+                f'<span class="cmd-panel-v2-label" style="color:var(--purple-accent);font-size:0.6rem;background:var(--purple-bg);padding:2px 8px;border-radius:var(--radius-badge);border:1px solid var(--purple-border);">BASH</span>'
                 f'</div>'
                 f'<div style="padding:12px 20px;" id="git_instr_content">{steps_html}</div>'
                 f'</div>', unsafe_allow_html=True)
@@ -2659,9 +2670,9 @@ def release_detail_page():
                 '// how to get your commit hash</div>'
                 '<div style="font-size:0.78rem;color:var(--text-secondary);line-height:1.6;">'
                 'After committing, run: <code style="color:var(--purple-accent);font-family:JetBrains Mono,monospace;'
-                'font-size:0.75rem;background:rgba(124,58,237,0.06);padding:2px 6px;border-radius:2px;">git rev-parse HEAD</code><br>'
+                'font-size:0.75rem;background:var(--purple-bg);padding:2px 6px;border-radius:var(--radius-badge);">git rev-parse HEAD</code><br>'
                 'Or copy the hash from: <code style="color:var(--purple-accent);font-family:JetBrains Mono,monospace;'
-                'font-size:0.75rem;background:rgba(124,58,237,0.06);padding:2px 6px;border-radius:2px;">git log --oneline -1</code>'
+                'font-size:0.75rem;background:var(--purple-bg);padding:2px 6px;border-radius:var(--radius-badge);">git log --oneline -1</code>'
                 '</div></div>', unsafe_allow_html=True)
 
             commit_hash = st.text_input(
