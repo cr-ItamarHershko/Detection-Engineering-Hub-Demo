@@ -20,3 +20,4 @@ uploads/
 *.png
 .playwright-mcp/
 playwright-mcp-config.json
+.claude/
