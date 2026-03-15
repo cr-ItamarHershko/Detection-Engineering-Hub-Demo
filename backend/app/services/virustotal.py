@@ -103,8 +103,12 @@ def list_retrohunt_jobs(api_key_override: Optional[str] = None) -> dict[str, Any
     try:
         with httpx.Client(timeout=15.0) as client:
             r = client.get(f"{VT_BASE}/intelligence/retrohunt_jobs", headers=_headers(api_key_override))
+            if r.status_code == 401:
+                return {"configured": True, "jobs": [], "error": "Invalid VT API key — authentication failed."}
+            if r.status_code == 403:
+                return {"configured": True, "jobs": [], "error": "VT API key does not have retrohunt permissions (requires Premium)."}
             if r.status_code != 200:
-                return {"configured": True, "jobs": []}
+                return {"configured": True, "jobs": [], "error": f"VT API returned HTTP {r.status_code}: {r.text[:200]}"}
             data = r.json()
             jobs = []
             for item in data.get("data", []):
@@ -115,10 +119,12 @@ def list_retrohunt_jobs(api_key_override: Optional[str] = None) -> dict[str, Any
                     "num_matches": attrs.get("num_matches", 0),
                     "creation_date": attrs.get("creation_date"),
                     "corpus": attrs.get("corpus", "main"),
+                    "progress": attrs.get("progress"),
+                    "rules_md5": attrs.get("rules_md5"),
                 })
             return {"configured": True, "jobs": jobs}
-    except Exception:
-        return {"configured": True, "jobs": []}
+    except Exception as e:
+        return {"configured": True, "jobs": [], "error": str(e)}
 
 
 def get_retrohunt_job(job_id: str, api_key_override: Optional[str] = None) -> dict[str, Any]:

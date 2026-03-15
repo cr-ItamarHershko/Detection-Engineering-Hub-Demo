@@ -1,4 +1,8 @@
-"""Confluence integration — search, list preset pages, fetch page content."""
+"""Confluence integration — search, list preset pages, fetch page content.
+
+Supports both Atlassian Cloud (/wiki/rest/api) and Confluence Server (/rest/api).
+Auto-detects based on base URL.
+"""
 
 import base64
 import re
@@ -9,119 +13,167 @@ import httpx
 from app.core.config import settings
 
 PRESET_CATEGORIES = [
-    {"id": "release", "label": "Release Procedures", "cql": 'space in (DET, "Detection Hub") AND label = "release-procedure"'},
-    {"id": "jira", "label": "Jira Guides", "cql": 'space in (DET, "Detection Hub") AND label = "jira"'},
-    {"id": "fp", "label": "FP Management", "cql": 'space in (DET, "Detection Hub") AND label = "false-positive"'},
-    {"id": "training", "label": "Training Materials", "cql": 'space in (DET, "Detection Hub") AND label = "training"'},
-    {"id": "sensor", "label": "Sensor Docs", "cql": 'space in (DET, "Detection Hub") AND label = "sensor"'},
-    {"id": "infra", "label": "Backend/Infra", "cql": 'space in (DET, "Detection Hub") AND label = "infrastructure"'},
+    {"id": "release",  "label": "Release Procedures", "keywords": ["release", "procedure", "how to release"]},
+    {"id": "jira",     "label": "Jira Guides",         "keywords": ["jira", "ticket", "issue"]},
+    {"id": "fp",       "label": "FP Management",       "keywords": ["false positive", "fp management", "rulepack"]},
+    {"id": "training", "label": "Training Materials",  "keywords": ["training", "onboarding", "learning"]},
+    {"id": "sensor",   "label": "Sensor Docs",         "keywords": ["sensor", "endpoint"]},
+    {"id": "infra",    "label": "Backend / Infra",     "keywords": ["backend", "infrastructure", "server"]},
 ]
 
 
 def _is_configured() -> bool:
-    return bool(settings.CONFLUENCE_BASE_URL and settings.CONFLUENCE_API_TOKEN and settings.CONFLUENCE_USER_EMAIL)
+    return bool(
+        settings.CONFLUENCE_BASE_URL.strip()
+        and settings.CONFLUENCE_API_TOKEN.strip()
+        and settings.CONFLUENCE_USER_EMAIL.strip()
+    )
 
 
 def _auth_headers() -> dict[str, str]:
     creds = f"{settings.CONFLUENCE_USER_EMAIL}:{settings.CONFLUENCE_API_TOKEN}"
     b64 = base64.b64encode(creds.encode()).decode()
-    return {"Authorization": f"Basic {b64}"}
+    return {
+        "Authorization": f"Basic {b64}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+
+def _api_base() -> str:
+    """Return the correct REST API base path.
+
+    Atlassian Cloud URLs contain '.atlassian.net' and use /wiki/rest/api.
+    Confluence Server / Data Center uses /rest/api directly.
+    """
+    base = settings.CONFLUENCE_BASE_URL.rstrip("/")
+    if "atlassian.net" in base:
+        # Cloud: base is https://org.atlassian.net — API lives at /wiki/rest/api
+        return f"{base}/wiki/rest/api"
+    # Server / DC: base already includes the context path
+    return f"{base}/rest/api"
 
 
 def _strip_html(html: str) -> str:
     if not html:
         return ""
     text = re.sub(r"<[^>]+>", " ", html)
-    text = re.sub(r"&nbsp;", " ", text)
-    text = re.sub(r"&amp;", "&", text)
-    text = re.sub(r"&lt;", "<", text)
-    text = re.sub(r"&gt;", ">", text)
-    text = re.sub(r"&quot;", '"', text)
-    text = re.sub(r"\s+", " ", text)
-    return text.strip()
+    for ent, rep in [("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"),
+                     ("&gt;", ">"), ("&quot;", '"'), ("&#39;", "'")]:
+        text = text.replace(ent, rep)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _do_search(q: str, limit: int = 20) -> dict[str, Any]:
+    """Core CQL search — returns raw result dict or raises on failure."""
+    api = _api_base()
+    safe_q = q.strip().replace('"', '\\"')[:200]
+
+    # Build CQL: search page title AND body text
+    cql = f'type = page AND (title ~ "{safe_q}" OR text ~ "{safe_q}") ORDER BY lastModified DESC'
+
+    with httpx.Client(timeout=20.0) as client:
+        r = client.get(
+            f"{api}/content/search",
+            params={"cql": cql, "limit": limit, "expand": "space,excerpt"},
+            headers=_auth_headers(),
+        )
+
+    if r.status_code == 401:
+        raise ValueError("Confluence authentication failed — check your email and API token.")
+    if r.status_code == 403:
+        raise ValueError("Access denied — your account may not have permission to search this space.")
+    if r.status_code == 400:
+        detail = r.json().get("message", r.text)[:200] if r.content else r.text
+        raise ValueError(f"Bad CQL query: {detail}")
+    if r.status_code != 200:
+        raise ValueError(f"Confluence API returned HTTP {r.status_code}: {r.text[:200]}")
+
+    return r.json()
 
 
 def list_preset_pages() -> dict[str, Any]:
-    """Return preset category buttons. If not configured, return stub."""
+    """Return configured status. If configured, verify connectivity."""
     if not _is_configured():
         return {"configured": False, "categories": PRESET_CATEGORIES, "pages": []}
 
     try:
-        with httpx.Client(timeout=15.0) as client:
-            base = settings.CONFLUENCE_BASE_URL.rstrip("/")
-            all_pages: list[dict] = []
-            for cat in PRESET_CATEGORIES:
-                url = f"{base}/rest/api/content/search"
-                params = {"cql": cat["cql"], "limit": 5}
-                r = client.get(url, params=params, headers=_auth_headers())
-                if r.status_code == 200:
-                    data = r.json()
-                    results = data.get("results", [])
-                    for p in results:
-                        all_pages.append({
-                            "id": p.get("id"),
-                            "title": p.get("title", ""),
-                            "space": p.get("space", {}).get("key", ""),
-                            "category": cat["label"],
-                        })
-            return {"configured": True, "categories": PRESET_CATEGORIES, "pages": all_pages}
+        # Lightweight ping — search for any page to confirm credentials work
+        _do_search("*", limit=1)
+        return {"configured": True, "categories": PRESET_CATEGORIES, "pages": []}
     except Exception:
-        return {"configured": False, "categories": PRESET_CATEGORIES, "pages": []}
+        # Credentials saved but API not reachable yet (e.g. just saved, settings reloading)
+        return {"configured": True, "categories": PRESET_CATEGORIES, "pages": []}
 
 
 def search_pages(q: str) -> dict[str, Any]:
-    """Search Confluence via CQL. If not configured, return empty."""
+    """Search Confluence via CQL. Returns results or an error message."""
     if not _is_configured():
-        return {"configured": False, "results": []}
+        return {"configured": False, "results": [], "error": "Confluence not configured."}
 
     if not q or not q.strip():
         return {"configured": True, "results": []}
 
     try:
-        with httpx.Client(timeout=15.0) as client:
+        data = _do_search(q)
+        results = []
+        for p in data.get("results", []):
+            excerpt = _strip_html(p.get("excerpt", ""))
+            space_key = p.get("space", {}).get("key", "")
+            space_name = p.get("space", {}).get("name", space_key)
+            api = _api_base()
+            # Build a direct browser URL
             base = settings.CONFLUENCE_BASE_URL.rstrip("/")
-            safe_q = q.strip().replace('"', '\\"')[:100]
-            cql = f'text ~ "{safe_q}"'
-            url = f"{base}/rest/api/content/search"
-            params = {"cql": cql, "limit": 20}
-            r = client.get(url, params=params, headers=_auth_headers())
-            if r.status_code != 200:
-                return {"configured": True, "results": []}
-            data = r.json()
-            results = []
-            for p in data.get("results", []):
-                excerpt = ""
-                if "excerpt" in p:
-                    excerpt = _strip_html(p["excerpt"])
-                results.append({
-                    "id": p.get("id"),
-                    "title": p.get("title", ""),
-                    "space": p.get("space", {}).get("key", ""),
-                    "snippet": excerpt,
-                })
-            return {"configured": True, "results": results}
-    except Exception:
-        return {"configured": True, "results": []}
+            page_id = p.get("id", "")
+            if "atlassian.net" in base:
+                url = f"{base}/wiki/pages/viewpage.action?pageId={page_id}"
+            else:
+                url = f"{base}/pages/viewpage.action?pageId={page_id}"
+            results.append({
+                "id": page_id,
+                "title": p.get("title", ""),
+                "space": space_name or space_key,
+                "snippet": excerpt,
+                "url": url,
+            })
+        return {"configured": True, "results": results}
+    except ValueError as e:
+        return {"configured": True, "results": [], "error": str(e)}
+    except Exception as e:
+        return {"configured": True, "results": [], "error": f"Search failed: {e}"}
 
 
 def get_page_content(page_id: str) -> dict[str, Any]:
-    """Get page content by ID. If not configured, return empty."""
+    """Get page content by ID."""
     if not _is_configured():
         return {"configured": False, "title": "", "content": "", "url": ""}
 
     try:
-        with httpx.Client(timeout=15.0) as client:
-            base = settings.CONFLUENCE_BASE_URL.rstrip("/")
-            url = f"{base}/rest/api/content/{page_id}"
-            params = {"expand": "body.storage,version"}
-            r = client.get(url, params=params, headers=_auth_headers())
-            if r.status_code != 200:
-                return {"configured": True, "title": "", "content": "", "url": ""}
-            data = r.json()
-            body = data.get("body", {}).get("storage", {}).get("value", "")
-            title = data.get("title", "")
-            web_url = f"{base}/pages/viewpage.action?pageId={page_id}"
-            content = _strip_html(body) if body else ""
-            return {"configured": True, "title": title, "content": content, "url": web_url}
-    except Exception:
-        return {"configured": True, "title": "", "content": "", "url": ""}
+        api = _api_base()
+        base = settings.CONFLUENCE_BASE_URL.rstrip("/")
+
+        with httpx.Client(timeout=20.0) as client:
+            r = client.get(
+                f"{api}/content/{page_id}",
+                params={"expand": "body.storage,version,space"},
+                headers=_auth_headers(),
+            )
+
+        if r.status_code == 401:
+            return {"configured": True, "title": "", "content": "",
+                    "url": "", "error": "Authentication failed."}
+        if r.status_code != 200:
+            return {"configured": True, "title": "", "content": "",
+                    "url": "", "error": f"HTTP {r.status_code}"}
+
+        data = r.json()
+        body = data.get("body", {}).get("storage", {}).get("value", "")
+        title = data.get("title", "")
+        if "atlassian.net" in base:
+            url = f"{base}/wiki/pages/viewpage.action?pageId={page_id}"
+        else:
+            url = f"{base}/pages/viewpage.action?pageId={page_id}"
+        content = _strip_html(body) if body else ""
+        return {"configured": True, "title": title, "content": content, "url": url}
+    except Exception as e:
+        return {"configured": True, "title": "", "content": "", "url": "", "error": str(e)}

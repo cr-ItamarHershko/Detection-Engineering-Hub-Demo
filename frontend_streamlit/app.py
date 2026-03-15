@@ -4505,6 +4505,9 @@ def virustotal_page():
 
     # ── Jobs tab ──
     with tab_jobs:
+        import time as _time
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
         # ── Auto-refresh control ──────────────────────────────────────────
         ctrl_col, info_col = st.columns([2, 4])
         with ctrl_col:
@@ -4513,73 +4516,100 @@ def virustotal_page():
         with info_col:
             refresh_manual = st.button("Refresh now", key="vt_refresh")
 
-        # Load jobs
+        # ── Load job list (stale index only — VT list endpoint is cached) ────
         try:
-            jobs_data = requests.get(
+            jobs_resp = requests.get(
                 f"{API}/api/virustotal/retrohunt",
                 headers=vt_headers(),
                 timeout=10,
-            ).json()
+            )
+            jobs_data = jobs_resp.json()
         except Exception as e:
             st.error(f"Failed to load jobs: {e}")
+            return
+
+        if jobs_data.get("error"):
+            st.error(f"VirusTotal error: {jobs_data['error']}")
             return
 
         is_demo = not jobs_data.get("configured", True)
         if is_demo:
             st.info("Demo mode — showing sample jobs. Enter your VT API key above for real jobs.")
 
-        jobs = jobs_data.get("jobs", [])
-        if not jobs:
-            st.markdown("No jobs yet. Submit a YARA rule in the Submit tab first.")
+        stale_jobs = jobs_data.get("jobs", [])
+        if not stale_jobs:
+            st.info("No jobs yet. Submit a YARA rule in the Submit tab first.")
             return
 
-        # Job selector
+        # ── Refresh every job individually (VT list is notoriously stale) ───
+        # Cache live statuses in session_state; refresh on manual button or
+        # when auto-poll fires. Key is stored_key so it invalidates on key change.
+        _cache_key = f"vt_live_jobs_{stored_key[:8] if stored_key else 'demo'}"
+        if refresh_manual or _cache_key not in st.session_state:
+            # Also clear on manual refresh so the button actually re-fetches
+            st.session_state.pop(_cache_key, None)
+            def _fetch_job(j):
+                try:
+                    r = requests.get(
+                        f"{API}/api/virustotal/retrohunt/{j['id']}",
+                        headers=vt_headers(),
+                        timeout=10,
+                    )
+                    fresh = r.json().get("job")
+                    if fresh:
+                        return fresh
+                except Exception:
+                    pass
+                return j  # fallback to stale list entry
+
+            with ThreadPoolExecutor(max_workers=5) as pool:
+                live_jobs = list(pool.map(_fetch_job, stale_jobs))
+
+            st.session_state[_cache_key] = live_jobs
+        else:
+            live_jobs = st.session_state[_cache_key]
+
+        # Build selector from LIVE statuses
         job_options = {
-            f"{j.get('id','')} — {j.get('status','')} — {j.get('num_matches',0)} matches": j
-            for j in jobs
+            f"{j.get('id','')} — {j.get('status','?')} — {j.get('num_matches',0)} matches": j
+            for j in live_jobs
         }
         selected_label = st.selectbox("Select job", list(job_options.keys()), key="vt_job_select")
         selected_job = job_options[selected_label]
         job_id = selected_job.get("id", "")
-        job_status = selected_job.get("status", "")
 
-        # ── Live status card ─────────────────────────────────────────────
-        status_color = {
+        # selected_job is already the live-fetched version; use it directly.
+        fresh_job = selected_job
+
+        live_matches = fresh_job.get("num_matches", 0)
+        live_status  = fresh_job.get("status", "unknown")
+        live_pct     = fresh_job.get("progress")  # float 0-100 or None
+
+        # ── Status banner (colours derived from live_status, not stale list) ──
+        _STATUS_COLOR = {
             "finished": "#16A34A",
             "running":  "#D97706",
             "queued":   "#6366F1",
+            "starting": "#6366F1",
             "failed":   "#DC2626",
-        }.get(job_status, "#888")
-
-        status_bg = {
+        }
+        _STATUS_BG = {
             "finished": "#F0FDF4",
             "running":  "#FFFBEB",
             "queued":   "#EEF2FF",
+            "starting": "#EEF2FF",
             "failed":   "#FEF2F2",
-        }.get(job_status, "#F9FAFB")
+        }
+        status_color = _STATUS_COLOR.get(live_status, "#888")
+        status_bg    = _STATUS_BG.get(live_status, "#F9FAFB")
 
-        # Fetch fresh job details for live match count
-        try:
-            fresh_job = requests.get(
-                f"{API}/api/virustotal/retrohunt/{job_id}",
-                headers=vt_headers(),
-                timeout=10,
-            ).json().get("job", selected_job)
-        except Exception:
-            fresh_job = selected_job
-
-        live_matches = fresh_job.get("num_matches", selected_job.get("num_matches", 0))
-        live_status  = fresh_job.get("status", job_status)
-        live_pct     = fresh_job.get("progress", None)
-
-        # Status banner
-        pct_text = f" — {live_pct:.0f}% scanned" if live_pct is not None and live_status == "running" else ""
+        pct_text = f" — {live_pct:.1f}% scanned" if live_pct is not None and live_status in ("running", "starting") else ""
         st.markdown(
             f'<div style="background:{status_bg};border:1px solid {status_color}33;'
             f'border-radius:8px;padding:0.75rem 1rem;margin-bottom:1rem;'
             f'display:flex;align-items:center;gap:0.75rem;">'
             f'<span style="width:10px;height:10px;border-radius:50%;background:{status_color};'
-            f'{"animation:pulse 1.2s infinite;" if live_status == "running" else ""}flex-shrink:0;"></span>'
+            f'{"animation:pulse 1.2s infinite;" if live_status in ("running","starting","queued") else ""}flex-shrink:0;"></span>'
             f'<span style="font-weight:700;color:{status_color};font-size:1rem;">{live_status.upper()}</span>'
             f'<span style="color:#6B7280;font-size:0.88rem;">{pct_text}</span>'
             f'<span style="margin-left:auto;font-size:0.82rem;color:#374151;">'
@@ -4588,10 +4618,10 @@ def virustotal_page():
             unsafe_allow_html=True,
         )
 
-        # Progress bar for running jobs
-        if live_status == "running" and live_pct is not None:
-            st.progress(min(float(live_pct) / 100, 1.0))
-        elif live_status == "running":
+        # Progress bar (only when we have a real percentage)
+        if live_status in ("running", "starting") and live_pct is not None:
+            st.progress(min(float(live_pct) / 100.0, 1.0))
+        elif live_status in ("running", "starting", "queued"):
             st.progress(0.0, text="Scanning in progress…")
 
         # Metric row
@@ -4599,9 +4629,9 @@ def virustotal_page():
         with c1:
             st.metric("Total Matches", live_matches)
         with c2:
-            st.metric("Corpus", fresh_job.get("corpus", selected_job.get("corpus", "—")))
+            st.metric("Corpus", fresh_job.get("corpus") or selected_job.get("corpus") or "—")
         with c3:
-            cd = fresh_job.get("creation_date", selected_job.get("creation_date"))
+            cd = fresh_job.get("creation_date") or selected_job.get("creation_date")
             date_str = datetime.fromtimestamp(cd).strftime("%Y-%m-%d %H:%M") if cd else "—"
             st.metric("Submitted", date_str)
 
@@ -4628,8 +4658,8 @@ def virustotal_page():
         matches = matches_data.get("matches", [])
         st.markdown(f"#### Matches ({len(matches)})")
 
-        if live_status == "running" and not matches:
-            st.info("Job is still running — matches will appear here as they are found. Page auto-refreshes every 8 seconds.")
+        if live_status in ("running", "starting", "queued") and not matches:
+            st.info("Job is still running — matches will appear here as they are found. Page polls automatically every 8 seconds.")
         elif not matches:
             st.info("No matches found for selected filters." if selected_tags else "No matches for this job.")
         else:
@@ -4655,11 +4685,23 @@ def virustotal_page():
                 for m in matches:
                     st.code(m.get("sha256", ""), language=None)
 
-        # ── Auto-refresh for running jobs ─────────────────────────────────
-        if live_status == "running" and auto_refresh:
-            import time
-            time.sleep(8)
-            st.rerun()
+        # ── Auto-refresh for active jobs ──────────────────────────────────
+        # Clear the live-jobs cache before rerunning so all jobs are re-fetched
+        # from the individual per-job endpoint (VT list is stale/cached).
+        _POLL_INTERVAL = 8  # seconds
+        if live_status in ("running", "starting", "queued") and auto_refresh:
+            _now = _time.time()
+            _due = st.session_state.get("vt_next_poll", 0)
+            if _now >= _due:
+                st.session_state["vt_next_poll"] = _now + _POLL_INTERVAL
+                # Bust the jobs cache so next render re-fetches live statuses
+                st.session_state.pop(_cache_key, None)
+                _time.sleep(0.3)
+                st.rerun()
+            else:
+                # Show a countdown indicator
+                _remaining = max(0, int(_due - _now))
+                st.caption(f"Next auto-refresh in ~{_remaining}s")
 
 
 # ---------------------------------------------------------------------------
@@ -4794,32 +4836,56 @@ def confluence_page():
 
     # Search results
     if search_clicked and query.strip():
-        with st.spinner("Searching..."):
+        with st.spinner("Searching Confluence..."):
             try:
                 results = api_get(f"/api/confluence/search?q={query}").json()
                 items = results.get("results", [])
+                api_error = results.get("error")
             except Exception as e:
-                st.error(f"Search failed: {e}")
+                st.error(f"Search request failed: {e}")
                 items = []
+                api_error = None
 
-        if not items:
-            st.info("No results found. Try a different query.")
+        if api_error:
+            st.error(f"Confluence error: {api_error}")
+        elif not items:
+            st.info("No results found. Try a different search term or check that the page exists in your Confluence space.")
         else:
             st.markdown(f"**{len(items)} result(s)** for *{query}*")
             for item in items:
-                with st.expander(f"{item.get('title', 'Untitled')} — {item.get('space', '')}"):
+                label = f"{item.get('title', 'Untitled')} — {item.get('space', '')}"
+                _page_id = item.get("id", "")
+                _content_key = f"conf_content_{_page_id}"
+                _error_key   = f"conf_error_{_page_id}"
+                _has_content = bool(st.session_state.get(_content_key))
+                with st.expander(label, expanded=_has_content):
                     snippet = item.get("snippet", "")
                     if snippet:
                         st.markdown(snippet)
-                    if item.get("id"):
-                        if st.button(f"Load full page: {item['title']}", key=f"load_{item['id']}"):
-                            try:
-                                pg = api_get(f"/api/confluence/page/{item['id']}").json()
-                                st.text_area("Content", pg.get("content", "No content"), height=300)
-                                if pg.get("url"):
-                                    st.markdown(f"[Open in Confluence ↗]({pg['url']})")
-                            except Exception as e:
-                                st.error(f"Failed to load: {e}")
+                    col_btn, col_link = st.columns([2, 3])
+                    with col_btn:
+                        if _page_id:
+                            if st.button("Load full content", key=f"load_{_page_id}"):
+                                with st.spinner("Loading page content…"):
+                                    try:
+                                        pg = api_get(f"/api/confluence/page/{_page_id}").json()
+                                        if pg.get("error"):
+                                            st.session_state[_error_key] = pg["error"]
+                                            st.session_state.pop(_content_key, None)
+                                        else:
+                                            st.session_state[_content_key] = pg.get("content") or "(Page has no text content)"
+                                            st.session_state.pop(_error_key, None)
+                                    except Exception as e:
+                                        st.session_state[_error_key] = str(e)
+                                        st.session_state.pop(_content_key, None)
+                                st.rerun()
+                    with col_link:
+                        if item.get("url"):
+                            st.markdown(f"[Open in Confluence ↗]({item['url']})")
+                    if st.session_state.get(_error_key):
+                        st.error(st.session_state[_error_key])
+                    if st.session_state.get(_content_key):
+                        st.text_area("Content", st.session_state[_content_key], height=300, key=f"ta_{_page_id}")
         return
 
     # Category page list
@@ -4838,17 +4904,35 @@ def confluence_page():
                 st.info("No pages found for this category. Make sure your Confluence space has pages labelled correctly.")
             else:
                 for item in items:
-                    with st.expander(f"{item.get('title', 'Untitled')}"):
+                    _page_id = item.get("id", "")
+                    _content_key = f"conf_content_{_page_id}"
+                    _error_key   = f"conf_error_{_page_id}"
+                    _has_content = bool(st.session_state.get(_content_key))
+                    with st.expander(f"{item.get('title', 'Untitled')}", expanded=_has_content):
                         if item.get("snippet"):
                             st.markdown(item["snippet"])
-                        if item.get("id") and st.button("Load content", key=f"pg_{item['id']}"):
-                            try:
-                                pg = api_get(f"/api/confluence/page/{item['id']}").json()
-                                st.text_area("Page content", pg.get("content", ""), height=300)
-                                if pg.get("url"):
-                                    st.markdown(f"[Open in Confluence ↗]({pg['url']})")
-                            except Exception as e:
-                                st.error(f"Failed: {e}")
+                        if _page_id and st.button("Load content", key=f"pg_{_page_id}"):
+                            with st.spinner("Loading page content…"):
+                                try:
+                                    pg = api_get(f"/api/confluence/page/{_page_id}").json()
+                                    if pg.get("error"):
+                                        st.session_state[_error_key] = pg["error"]
+                                        st.session_state.pop(_content_key, None)
+                                    else:
+                                        st.session_state[_content_key] = pg.get("content") or "(Page has no text content)"
+                                        if pg.get("url"):
+                                            st.session_state[f"conf_url_{_page_id}"] = pg["url"]
+                                        st.session_state.pop(_error_key, None)
+                                except Exception as e:
+                                    st.session_state[_error_key] = str(e)
+                                    st.session_state.pop(_content_key, None)
+                            st.rerun()
+                        if st.session_state.get(_error_key):
+                            st.error(st.session_state[_error_key])
+                        if st.session_state.get(_content_key):
+                            st.text_area("Page content", st.session_state[_content_key], height=300, key=f"ta2_{_page_id}")
+                            if st.session_state.get(f"conf_url_{_page_id}"):
+                                st.markdown(f"[Open in Confluence ↗]({st.session_state[f'conf_url_{_page_id}']})")
     elif selected_cat and not is_configured:
         st.info("Connect Confluence to browse category pages.")
     else:
