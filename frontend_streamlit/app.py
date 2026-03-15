@@ -1789,6 +1789,27 @@ div.stTooltipIcon span,
     color: var(--text-muted) !important;
 }
 
+/* ── Tooltip popover — force light theme ── */
+[data-baseweb="tooltip"],
+[data-baseweb="popover"],
+[role="tooltip"],
+[data-testid="stTooltipContent"],
+div[class*="tooltip"],
+div[class*="Tooltip"] {
+    background: #FFFFFF !important;
+    color: #1F2937 !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 6px !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.10) !important;
+}
+[data-baseweb="tooltip"] *,
+[data-baseweb="popover"] *,
+[role="tooltip"] *,
+[data-testid="stTooltipContent"] * {
+    color: #1F2937 !important;
+    background: transparent !important;
+}
+
 /* --- Selectbox — selected value, dropdown items --- */
 [data-testid="stSelectbox"] > div > div {
     background: var(--bg-surface) !important;
@@ -4472,22 +4493,38 @@ def virustotal_page():
             label_visibility="collapsed",
             key="vt_yara_input",
         )
-        corpus_col, submit_col = st.columns([2, 1])
-        with corpus_col:
-            corpus = st.selectbox("Corpus", ["main", "goodware"], key="vt_corpus")
-        with submit_col:
-            st.markdown("<div style='height:1.7rem'></div>", unsafe_allow_html=True)
-            submit_btn = st.button("Submit", type="primary", use_container_width=True, key="vt_submit_btn")
+        btn_main_col, btn_good_col = st.columns(2)
+        with btn_main_col:
+            submit_main = st.button(
+                "Submit to Main corpus",
+                type="primary",
+                use_container_width=True,
+                key="vt_submit_main",
+                help="Run retrohunt against the full VirusTotal corpus (malware + goodware)",
+            )
+        with btn_good_col:
+            submit_good = st.button(
+                "Submit to Goodware corpus",
+                use_container_width=True,
+                key="vt_submit_good",
+                help="Run retrohunt only against the goodware/clean-file corpus",
+            )
 
-        if submit_btn:
+        _corpus_to_submit = None
+        if submit_main:
+            _corpus_to_submit = "main"
+        elif submit_good:
+            _corpus_to_submit = "goodware"
+
+        if _corpus_to_submit:
             if not yara_rule.strip():
                 st.warning("Paste a YARA rule first.")
             else:
-                with st.spinner("Submitting retrohunt job..."):
+                with st.spinner(f"Submitting retrohunt to **{_corpus_to_submit}** corpus…"):
                     try:
                         r = requests.post(
                             f"{API}/api/virustotal/retrohunt",
-                            json={"content": yara_rule, "corpus": corpus},
+                            json={"content": yara_rule, "corpus": _corpus_to_submit},
                             headers=vt_headers(),
                         )
                         data = r.json()
@@ -4499,22 +4536,42 @@ def virustotal_page():
                     st.info("Running in demo mode — set your VT API key above for real submissions.")
                 if data.get("job"):
                     job = data["job"]
-                    st.success(f"✓ Job submitted — ID: `{job.get('id')}` — Status: **{job.get('status')}**")
+                    st.success(
+                        f"✓ Job submitted to **{_corpus_to_submit}** — "
+                        f"ID: `{job.get('id')}` — Status: **{job.get('status')}**"
+                    )
+                    # Bust the jobs cache so the new job appears immediately in My Jobs
+                    _ck = f"vt_live_jobs_{stored_key[:8] if stored_key else 'demo'}"
+                    st.session_state.pop(_ck, None)
                 elif data.get("error"):
                     st.error(f"VT error: {data['error']}")
 
     # ── Jobs tab ──
     with tab_jobs:
         import time as _time
-        from concurrent.futures import ThreadPoolExecutor, as_completed
 
         # ── Auto-refresh control ──────────────────────────────────────────
-        ctrl_col, info_col = st.columns([2, 4])
+        ctrl_col, refresh_col, clear_col = st.columns([3, 2, 2])
         with ctrl_col:
             auto_refresh = st.toggle("Live polling", value=True, key="vt_auto_refresh",
                                      help="Auto-refresh every 8 seconds while a job is running")
-        with info_col:
-            refresh_manual = st.button("Refresh now", key="vt_refresh")
+        with refresh_col:
+            refresh_manual = st.button("Refresh now", key="vt_refresh", use_container_width=True, type="secondary")
+        with clear_col:
+            clear_jobs = st.button(
+                "Clear list",
+                key="vt_clear_jobs",
+                use_container_width=True,
+                type="secondary",
+            )
+        if clear_jobs:
+            # Wipe cached live-jobs so the next render re-fetches from VT
+            for k in list(st.session_state.keys()):
+                if k.startswith("vt_live_jobs_"):
+                    del st.session_state[k]
+            st.session_state.pop("vt_next_poll", None)
+            st.session_state.pop("vt_job_select", None)
+            # No st.rerun() — cache miss drives a fresh fetch this render pass
 
         # ── Load job list (stale index only — VT list endpoint is cached) ────
         try:
@@ -4545,36 +4602,69 @@ def virustotal_page():
         # Cache live statuses in session_state; refresh on manual button or
         # when auto-poll fires. Key is stored_key so it invalidates on key change.
         _cache_key = f"vt_live_jobs_{stored_key[:8] if stored_key else 'demo'}"
+        from concurrent.futures import ThreadPoolExecutor
+        import warnings as _warnings
+
         if refresh_manual or _cache_key not in st.session_state:
-            # Also clear on manual refresh so the button actually re-fetches
             st.session_state.pop(_cache_key, None)
+
+            _hdrs = vt_headers()  # capture before entering threads
+
             def _fetch_job(j):
                 try:
-                    r = requests.get(
+                    resp = requests.get(
                         f"{API}/api/virustotal/retrohunt/{j['id']}",
-                        headers=vt_headers(),
+                        headers=_hdrs,
                         timeout=10,
                     )
-                    fresh = r.json().get("job")
+                    fresh = resp.json().get("job")
                     if fresh:
                         return fresh
                 except Exception:
                     pass
-                return j  # fallback to stale list entry
+                return j
 
-            with ThreadPoolExecutor(max_workers=5) as pool:
-                live_jobs = list(pool.map(_fetch_job, stale_jobs))
+            # Suppress the ScriptRunContext warning that threads emit in Streamlit
+            with _warnings.catch_warnings():
+                _warnings.simplefilter("ignore")
+                with ThreadPoolExecutor(max_workers=5) as pool:
+                    live_jobs = list(pool.map(_fetch_job, stale_jobs))
 
             st.session_state[_cache_key] = live_jobs
         else:
             live_jobs = st.session_state[_cache_key]
 
-        # Build selector from LIVE statuses
-        job_options = {
-            f"{j.get('id','')} — {j.get('status','?')} — {j.get('num_matches',0)} matches": j
-            for j in live_jobs
-        }
-        selected_label = st.selectbox("Select job", list(job_options.keys()), key="vt_job_select")
+        # ── Corpus filter ─────────────────────────────────────────────────
+        _corpus_labels = {"main": "Main", "goodware": "Goodware", "": "All"}
+        _all_corpora = sorted({j.get("corpus", "") for j in live_jobs if j.get("corpus")})
+        _corpus_filter_opts = ["All"] + [c.capitalize() for c in _all_corpora]
+        filter_col, sel_col = st.columns([2, 5])
+        with filter_col:
+            _corpus_filter = st.selectbox(
+                "Filter by corpus",
+                _corpus_filter_opts,
+                key="vt_corpus_filter",
+                label_visibility="collapsed",
+            )
+        filtered_jobs = live_jobs if _corpus_filter == "All" else [
+            j for j in live_jobs if j.get("corpus", "").lower() == _corpus_filter.lower()
+        ]
+
+        # Build selector from LIVE statuses — include corpus in label
+        def _job_label(j):
+            corpus_tag = f"[{j.get('corpus','?').upper()}]"
+            status_tag = j.get('status', '?')
+            pct = f" {j.get('progress', 0):.0f}%" if j.get("status") in ("running", "starting") and j.get("progress") else ""
+            matches = j.get("num_matches", 0)
+            return f"{corpus_tag} {j.get('id','')} — {status_tag}{pct} — {matches} matches"
+
+        with sel_col:
+            job_options = {_job_label(j): j for j in filtered_jobs}
+            if not job_options:
+                st.info("No jobs match the selected corpus filter.")
+                return
+            selected_label = st.selectbox("Select job", list(job_options.keys()), key="vt_job_select")
+
         selected_job = job_options[selected_label]
         job_id = selected_job.get("id", "")
 
@@ -4584,8 +4674,9 @@ def virustotal_page():
         live_matches = fresh_job.get("num_matches", 0)
         live_status  = fresh_job.get("status", "unknown")
         live_pct     = fresh_job.get("progress")  # float 0-100 or None
+        live_corpus  = fresh_job.get("corpus", "—")
 
-        # ── Status banner (colours derived from live_status, not stale list) ──
+        # ── Status banner ─────────────────────────────────────────────────
         _STATUS_COLOR = {
             "finished": "#16A34A",
             "running":  "#D97706",
@@ -4600,17 +4691,22 @@ def virustotal_page():
             "starting": "#EEF2FF",
             "failed":   "#FEF2F2",
         }
-        status_color = _STATUS_COLOR.get(live_status, "#888")
-        status_bg    = _STATUS_BG.get(live_status, "#F9FAFB")
+        _CORPUS_COLOR = {"main": "#6366F1", "goodware": "#0891B2", "": "#9CA3AF"}
+        status_color  = _STATUS_COLOR.get(live_status, "#888")
+        status_bg     = _STATUS_BG.get(live_status, "#F9FAFB")
+        corpus_color  = _CORPUS_COLOR.get(live_corpus.lower(), "#6B7280")
 
         pct_text = f" — {live_pct:.1f}% scanned" if live_pct is not None and live_status in ("running", "starting") else ""
         st.markdown(
             f'<div style="background:{status_bg};border:1px solid {status_color}33;'
             f'border-radius:8px;padding:0.75rem 1rem;margin-bottom:1rem;'
-            f'display:flex;align-items:center;gap:0.75rem;">'
+            f'display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">'
             f'<span style="width:10px;height:10px;border-radius:50%;background:{status_color};'
             f'{"animation:pulse 1.2s infinite;" if live_status in ("running","starting","queued") else ""}flex-shrink:0;"></span>'
             f'<span style="font-weight:700;color:{status_color};font-size:1rem;">{live_status.upper()}</span>'
+            f'<span style="background:{corpus_color}22;color:{corpus_color};border:1px solid {corpus_color}44;'
+            f'border-radius:4px;padding:1px 8px;font-size:0.78rem;font-weight:600;letter-spacing:0.03em;">'
+            f'{live_corpus.upper()}</span>'
             f'<span style="color:#6B7280;font-size:0.88rem;">{pct_text}</span>'
             f'<span style="margin-left:auto;font-size:0.82rem;color:#374151;">'
             f'<b>{live_matches}</b> match{"es" if live_matches != 1 else ""} so far</span>'
@@ -4629,7 +4725,7 @@ def virustotal_page():
         with c1:
             st.metric("Total Matches", live_matches)
         with c2:
-            st.metric("Corpus", fresh_job.get("corpus") or selected_job.get("corpus") or "—")
+            st.metric("Corpus", live_corpus.capitalize())
         with c3:
             cd = fresh_job.get("creation_date") or selected_job.get("creation_date")
             date_str = datetime.fromtimestamp(cd).strftime("%Y-%m-%d %H:%M") if cd else "—"
@@ -4834,24 +4930,34 @@ def confluence_page():
 
     st.markdown("---")
 
-    # Search results
+    # When user clicks Search: fetch and cache results
     if search_clicked and query.strip():
+        st.session_state["conf_search_query"] = query.strip()
+        st.session_state.pop("conf_search_results", None)
+        st.session_state.pop("conf_search_api_error", None)
         with st.spinner("Searching Confluence..."):
             try:
                 results = api_get(f"/api/confluence/search?q={query}").json()
-                items = results.get("results", [])
-                api_error = results.get("error")
+                st.session_state["conf_search_results"] = results.get("results", [])
+                st.session_state["conf_search_api_error"] = results.get("error")
             except Exception as e:
                 st.error(f"Search request failed: {e}")
-                items = []
-                api_error = None
+                st.session_state["conf_search_results"] = []
+                st.session_state["conf_search_api_error"] = None
+
+    # Show results if we have them (from this click OR from a previous click that was preserved)
+    _cached_results = st.session_state.get("conf_search_results")
+    _cached_query = st.session_state.get("conf_search_query", "")
+    if _cached_results is not None and _cached_query:
+        items = _cached_results
+        api_error = st.session_state.get("conf_search_api_error")
 
         if api_error:
             st.error(f"Confluence error: {api_error}")
         elif not items:
             st.info("No results found. Try a different search term or check that the page exists in your Confluence space.")
         else:
-            st.markdown(f"**{len(items)} result(s)** for *{query}*")
+            st.markdown(f"**{len(items)} result(s)** for *{_cached_query}*")
             for item in items:
                 label = f"{item.get('title', 'Untitled')} — {item.get('space', '')}"
                 _page_id = item.get("id", "")
@@ -4885,7 +4991,11 @@ def confluence_page():
                     if st.session_state.get(_error_key):
                         st.error(st.session_state[_error_key])
                     if st.session_state.get(_content_key):
-                        st.text_area("Content", st.session_state[_content_key], height=300, key=f"ta_{_page_id}")
+                        _md_content = st.session_state[_content_key]
+                        st.markdown("---")
+                        st.markdown(_md_content, unsafe_allow_html=False)
+                        with st.expander("View raw text"):
+                            st.text_area("Raw", _md_content, height=200, key=f"ta_{_page_id}", label_visibility="collapsed")
         return
 
     # Category page list
@@ -4930,7 +5040,11 @@ def confluence_page():
                         if st.session_state.get(_error_key):
                             st.error(st.session_state[_error_key])
                         if st.session_state.get(_content_key):
-                            st.text_area("Page content", st.session_state[_content_key], height=300, key=f"ta2_{_page_id}")
+                            _md_content = st.session_state[_content_key]
+                            st.markdown("---")
+                            st.markdown(_md_content, unsafe_allow_html=False)
+                            with st.expander("View raw text"):
+                                st.text_area("Raw", _md_content, height=200, key=f"ta2_{_page_id}", label_visibility="collapsed")
                             if st.session_state.get(f"conf_url_{_page_id}"):
                                 st.markdown(f"[Open in Confluence ↗]({st.session_state[f'conf_url_{_page_id}']})")
     elif selected_cat and not is_configured:

@@ -12,6 +12,12 @@ import httpx
 
 from app.core.config import settings
 
+try:
+    from markdownify import markdownify as _md
+    _HAS_MARKDOWNIFY = True
+except ImportError:
+    _HAS_MARKDOWNIFY = False
+
 PRESET_CATEGORIES = [
     {"id": "release",  "label": "Release Procedures", "keywords": ["release", "procedure", "how to release"]},
     {"id": "jira",     "label": "Jira Guides",         "keywords": ["jira", "ticket", "issue"]},
@@ -54,7 +60,48 @@ def _api_base() -> str:
     return f"{base}/rest/api"
 
 
+def _html_to_markdown(html: str) -> str:
+    """Convert Confluence Storage Format HTML to clean, readable Markdown."""
+    if not html:
+        return ""
+
+    # Pre-process: Confluence uses custom tags — normalise them before conversion
+    # ac:structured-macro (code blocks, panels, info boxes)
+    # Replace <ac:structured-macro ac:name="code"> with a fenced code block marker
+    html = re.sub(
+        r'<ac:structured-macro[^>]*ac:name="code"[^>]*>.*?<ac:plain-text-body><!\[CDATA\[(.*?)\]\]></ac:plain-text-body>.*?</ac:structured-macro>',
+        r'<pre><code>\1</code></pre>',
+        html, flags=re.DOTALL | re.IGNORECASE,
+    )
+    # Remove remaining ac: / ri: tags (Confluence-specific, not renderable)
+    html = re.sub(r'<ac:[^>]+>', '', html)
+    html = re.sub(r'</ac:[^>]+>', '', html)
+    html = re.sub(r'<ri:[^>]+/>', '', html)
+    html = re.sub(r'<ri:[^>]+>', '', html)
+    html = re.sub(r'</ri:[^>]+>', '', html)
+
+    if _HAS_MARKDOWNIFY:
+        md = _md(
+            html,
+            heading_style="ATX",          # ## style headings
+            bullets="-",                   # use - for lists
+            strip=["script", "style"],     # drop these tags entirely
+            newline_style="backslash",
+        )
+    else:
+        # Fallback: basic regex strip
+        md = re.sub(r"<[^>]+>", " ", html)
+        for ent, rep in [("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"),
+                         ("&gt;", ">"), ("&quot;", '"'), ("&#39;", "'")]:
+            md = md.replace(ent, rep)
+
+    # Clean up: collapse 3+ blank lines into 2, strip leading/trailing whitespace
+    md = re.sub(r'\n{3,}', '\n\n', md)
+    return md.strip()
+
+
 def _strip_html(html: str) -> str:
+    """Legacy plain-text strip — used only for search snippets."""
     if not html:
         return ""
     text = re.sub(r"<[^>]+>", " ", html)
@@ -173,7 +220,7 @@ def get_page_content(page_id: str) -> dict[str, Any]:
             url = f"{base}/wiki/pages/viewpage.action?pageId={page_id}"
         else:
             url = f"{base}/pages/viewpage.action?pageId={page_id}"
-        content = _strip_html(body) if body else ""
+        content = _html_to_markdown(body) if body else ""
         return {"configured": True, "title": title, "content": content, "url": url}
     except Exception as e:
         return {"configured": True, "title": "", "content": "", "url": "", "error": str(e)}

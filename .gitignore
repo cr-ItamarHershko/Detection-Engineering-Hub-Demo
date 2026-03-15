@@ -21,3 +21,16 @@ uploads/
 .playwright-mcp/
 playwright-mcp-config.json
 .claude/
+
+# pip packages accidentally installed into backend/ directory
+backend/*.py
+backend/bin/
+backend/lib/
+backend/lib64/
+backend/*.dist-info/
+backend/markdownify/
+backend/bs4/
+backend/beautifulsoup4*/
+backend/soupsieve/
+backend/six*
+backend/typing_extensions*
