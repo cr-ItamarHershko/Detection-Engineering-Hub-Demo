@@ -45,7 +45,12 @@ def seed():
         display_name="View-Only User", password_hash=hash_password("viewer123"),
         role=UserRole.VIEWER,
     )
-    db.add_all([admin, researcher, viewer])
+    tam_user = User(
+        username="tam_user", email="tam@detection-hub.local",
+        display_name="TAM User", password_hash=hash_password("tam123"),
+        role=UserRole.TAM,
+    )
+    db.add_all([admin, researcher, viewer, tam_user])
     db.flush()
 
     # --- Engines ---
@@ -224,6 +229,7 @@ def seed():
     print("  admin      / admin123       (admin role)")
     print("  researcher / researcher123  (researcher role — can prepare/confirm)")
     print("  viewer     / viewer123      (viewer role — read only)")
+    print("  tam_user   / tam123        (tam role)")
 
 
 if __name__ == "__main__":

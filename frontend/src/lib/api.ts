@@ -100,6 +100,51 @@ export const api = {
   getAuditLog: (limit = 50) =>
     request(`/api/history/audit?limit=${limit}`),
 
+  // Statistics
+  getStatisticsOverview: (months = 12) =>
+    request(`/api/statistics/overview?months=${months}`),
+  getStatisticsRulesOverTime: (months = 12) =>
+    request(`/api/statistics/rules-over-time?months=${months}`),
+  getStatisticsByFormat: (months = 12) =>
+    request(`/api/statistics/by-format?months=${months}`),
+  getStatisticsByType: (months = 12) =>
+    request(`/api/statistics/by-type?months=${months}`),
+  getStatisticsByStatus: (months = 12) =>
+    request(`/api/statistics/by-status?months=${months}`),
+  getStatisticsContributors: (months = 12, limit = 20) =>
+    request(`/api/statistics/contributors?months=${months}&limit=${limit}`),
+
+  // Confluence
+  getConfluencePages: () => request("/api/confluence/pages"),
+  searchConfluence: (q: string) =>
+    request(`/api/confluence/search?q=${encodeURIComponent(q)}`),
+  getConfluencePage: (pageId: string) =>
+    request(`/api/confluence/page/${pageId}`),
+
+  // Validation
+  validateRule: (content: string) =>
+    request("/api/validation/validate", {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
+
+  // VirusTotal
+  submitRetrohunt: (content: string, corpus: string) =>
+    request("/api/virustotal/retrohunt", {
+      method: "POST",
+      body: JSON.stringify({ content, corpus }),
+    }),
+  listRetrohuntJobs: () => request("/api/virustotal/retrohunt"),
+  getRetrohuntJob: (jobId: string) =>
+    request(`/api/virustotal/retrohunt/${jobId}`),
+  getRetrohuntMatches: (jobId: string, tags?: string, cursor?: string) => {
+    const params = new URLSearchParams();
+    if (tags) params.set("tags", tags);
+    if (cursor) params.set("cursor", cursor);
+    const q = params.toString();
+    return request(`/api/virustotal/retrohunt/${jobId}/matches${q ? `?${q}` : ""}`);
+  },
+
   // Admin
   listEngines: () => request("/api/admin/engines"),
   createEngine: (data: { name: string; description?: string; supported_formats?: string[] }) =>

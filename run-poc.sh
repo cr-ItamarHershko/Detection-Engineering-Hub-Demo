@@ -15,22 +15,22 @@ if [ ! -f poc.db ]; then
     echo ""
 fi
 
-echo "Starting backend on http://localhost:7000 ..."
-uvicorn app.main:app --port 7000 --reload &
+echo "Starting backend on http://localhost:9000 ..."
+uvicorn app.main:app --port 9000 --reload &
 BACKEND_PID=$!
 sleep 2
 
 # Start Streamlit frontend
 cd "$SCRIPT_DIR/frontend_streamlit"
-echo "Starting Streamlit frontend on http://localhost:8510 (proxied via nginx on 8500/8501) ..."
-streamlit run app.py --server.port 8510 --server.address 0.0.0.0 --server.headless true --server.enableCORS false --server.enableXsrfProtection false --browser.gatherUsageStats false &
+echo "Starting Streamlit frontend on http://localhost:9510 (proxied via nginx on 9501) ..."
+streamlit run app.py --server.port 9510 --server.address 0.0.0.0 --server.headless true --server.enableCORS false --server.enableXsrfProtection false --browser.gatherUsageStats false &
 FRONTEND_PID=$!
 
 echo ""
 echo "============================================"
-echo "  Backend API:  http://localhost:7000"
-echo "  Frontend UI:  http://localhost:8501  (nginx → 8510)"
-echo "  API docs:     http://localhost:7000/docs"
+echo "  Backend API:  http://localhost:9000"
+echo "  Frontend UI:  http://localhost:9501  (nginx → 9510)"
+echo "  API docs:     http://localhost:9000/docs"
 echo ""
 echo "  Demo login credentials:"
 echo "    researcher / researcher123  (can prepare & confirm)"

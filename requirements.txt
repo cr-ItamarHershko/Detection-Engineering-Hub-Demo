@@ -1,5 +1,5 @@
 # Detection Engineering Hub — All-in-one requirements for local development
-# Installs both backend (FastAPI) and Streamlit frontend dependencies.
+# Installs backend (FastAPI), Streamlit frontend, and all new service dependencies.
 #
 # Usage:  pip install -r requirements.txt
 
@@ -22,6 +22,10 @@ python-jose[cryptography]==3.3.0
 # --- Streamlit Frontend ---
 streamlit>=1.38.0
 requests>=2.31.0
+
+# --- Analytics & Visualisation (Streamlit Statistics page) ---
+plotly>=5.20.0
+pandas>=2.1.0
 
 # --- Testing ---
 pytest==8.3.4

@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     # TODO: Replace with real git repo verification endpoint if needed
     GIT_VERIFY_ENABLED: bool = False
     UPLOAD_DIR: str = "uploads"
+    CONFLUENCE_BASE_URL: str = ""
+    CONFLUENCE_API_TOKEN: str = ""
+    CONFLUENCE_USER_EMAIL: str = ""
+    VIRUSTOTAL_API_KEY: str = ""
     # Auth
     JWT_SECRET_KEY: str = "change-me-in-production-use-a-real-secret"
     JWT_ALGORITHM: str = "HS256"

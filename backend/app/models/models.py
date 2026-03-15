@@ -24,6 +24,7 @@ class UserRole(str, enum.Enum):
     RESEARCHER = "researcher"
     MANAGER = "manager"
     RELEASE_MANAGER = "release_manager"
+    TAM = "tam"
     ADMIN = "admin"
 
 

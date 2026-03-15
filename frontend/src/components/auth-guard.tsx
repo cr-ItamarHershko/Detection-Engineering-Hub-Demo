@@ -10,6 +10,7 @@ const PUBLIC_PATHS = ["/login"];
 const ROUTE_ROLES: Record<string, UserRole[]> = {
   "/upload": ["researcher", "release_manager", "admin"],
   "/admin": ["admin"],
+  "/virustotal": ["researcher", "release_manager", "admin"],
 };
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {

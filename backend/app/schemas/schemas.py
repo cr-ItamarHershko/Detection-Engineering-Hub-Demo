@@ -112,6 +112,25 @@ class ReleaseOut(BaseModel):
         from_attributes = True
 
 
+class ReleaseOutTAM(BaseModel):
+    """Restricted release view for TAM role — omits git/commit/repo sensitive fields."""
+    id: int
+    version: str
+    release_type: ReleaseType
+    status: ReleaseStatus
+    created_by: Optional[str] = None
+    description: Optional[str] = None
+    ai_summary: Optional[str] = None
+    jira_epic_key: Optional[str] = None
+    jira_epic_title: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    items: list[ReleaseItemOut] = []
+
+    class Config:
+        from_attributes = True
+
+
 class ReleaseSummaryOut(BaseModel):
     id: int
     version: str

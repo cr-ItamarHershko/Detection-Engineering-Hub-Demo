@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import type { ReactNode } from "react";
 
-export type UserRole = "viewer" | "researcher" | "manager" | "release_manager" | "admin";
+export type UserRole = "viewer" | "researcher" | "manager" | "release_manager" | "tam" | "admin";
 
 export interface AuthUser {
   id: number;

@@ -1,7 +1,7 @@
 """
 Detection Engineering Hub — Streamlit Frontend v3
 Professional grey + purple enterprise release console for detection rule packages.
-Talks to the FastAPI backend at http://localhost:7000
+Talks to the FastAPI backend at http://localhost:9000
 
 Design system: Light grey canvas, white panels, purple accent, enterprise-grade styling.
 """
@@ -10,7 +10,7 @@ import requests
 import streamlit as st
 from datetime import datetime
 
-API = "http://localhost:7000"
+API = "http://localhost:8000"
 
 # ---------------------------------------------------------------------------
 # Design System CSS — Professional Grey + Purple
@@ -1895,7 +1895,233 @@ div.stTooltipIcon span,
     -webkit-text-fill-color: var(--text-dim) !important;
 }
 
-/* --- NumberInput --- */
+
+/* ================================================================
+   VISIBILITY FIXES — Force light backgrounds and dark text
+   everywhere Streamlit's default dark theme leaks through
+   ================================================================ */
+
+/* === Core app canvas === */
+.stApp, .main .block-container,
+[data-testid="stAppViewContainer"] > section > div {
+    background-color: var(--bg-base) !important;
+}
+
+/* === MultiSelect container + inner box === */
+[data-testid="stMultiSelect"] > div,
+[data-testid="stMultiSelect"] [data-baseweb="select"],
+[data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+[data-testid="stMultiSelect"] [data-baseweb="select"] > div > div,
+[data-testid="stMultiSelect"] div[data-baseweb="base-input"],
+[data-testid="stMultiSelect"] div[data-baseweb="input"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-default) !important;
+}
+
+/* === MultiSelect selected tags — light purple chip, dark text === */
+[data-testid="stMultiSelect"] [data-baseweb="tag"],
+[data-testid="stMultiSelect"] span[data-baseweb="tag"] {
+    background: var(--purple-bg) !important;
+    background-color: var(--purple-bg) !important;
+    border: 1px solid var(--purple-border) !important;
+    color: var(--purple-accent) !important;
+}
+[data-testid="stMultiSelect"] [data-baseweb="tag"] span,
+[data-testid="stMultiSelect"] [data-baseweb="tag"] div,
+[data-testid="stMultiSelect"] [data-baseweb="tag"] p {
+    color: var(--purple-accent) !important;
+    -webkit-text-fill-color: var(--purple-accent) !important;
+}
+/* Delete (×) button inside tag */
+[data-testid="stMultiSelect"] [data-baseweb="tag"] [role="presentation"],
+[data-testid="stMultiSelect"] [data-baseweb="tag"] svg {
+    color: var(--purple-accent) !important;
+    fill: var(--purple-accent) !important;
+}
+
+/* === MultiSelect unselected values (the combo text) === */
+[data-testid="stMultiSelect"] [data-baseweb="select"] input,
+[data-testid="stMultiSelect"] [data-baseweb="select"] input::placeholder {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    background: transparent !important;
+}
+
+/* === Selectbox container — selected value + arrow === */
+[data-testid="stSelectbox"] [data-baseweb="select"],
+[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stSelectbox"] div[data-baseweb="base-input"],
+[data-testid="stSelectbox"] div[data-baseweb="input"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: var(--text-primary) !important;
+}
+[data-testid="stSelectbox"] [data-baseweb="select"] div,
+[data-testid="stSelectbox"] [data-baseweb="select"] span {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    background: transparent !important;
+}
+
+/* === Dropdown popover list items === */
+[data-baseweb="popover"] [role="listbox"],
+[data-baseweb="popover"] ul,
+[data-baseweb="menu"] [role="listbox"],
+[data-baseweb="menu"] ul {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+}
+[data-baseweb="popover"] li *,
+[data-baseweb="popover"] [role="option"] *,
+[data-baseweb="menu"] li *,
+[data-baseweb="menu"] [role="option"] * {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    background: transparent !important;
+}
+[data-baseweb="popover"] [aria-selected="true"],
+[data-baseweb="popover"] [role="option"]:hover,
+[data-baseweb="menu"] [aria-selected="true"],
+[data-baseweb="menu"] [role="option"]:hover {
+    background: var(--purple-bg) !important;
+    background-color: var(--purple-bg) !important;
+}
+
+/* === File uploader — uploaded file row === */
+[data-testid="stFileUploader"] [data-testid="stFileUploaderFile"],
+[data-testid="stFileUploader"] [data-testid="stFileUploaderFileName"],
+[data-testid="stFileUploader"] li,
+[data-testid="stFileUploader"] li *,
+[data-testid="stFileUploader"] .uploadedFile,
+[data-testid="stFileUploader"] .uploadedFile * {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    background: transparent !important;
+}
+[data-testid="stFileUploaderDeleteBtn"],
+[data-testid="stFileUploaderDeleteBtn"] *,
+[data-testid="stFileUploader"] button[title="Delete"] {
+    color: var(--text-muted) !important;
+}
+
+/* === Primary buttons — always white text, never invisible === */
+button[data-testid="baseButton-primary"],
+button[kind="primary"],
+[data-testid="stFormSubmitButton"] > button,
+.stButton > button[kind="primary"],
+button[data-testid="baseButton-primary"] *,
+button[kind="primary"] * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    background-color: var(--purple-accent) !important;
+}
+
+/* === Secondary buttons — dark text on light bg === */
+button[data-testid="baseButton-secondary"],
+button[kind="secondary"],
+.stButton > button[kind="secondary"] {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    background: #FFFFFF !important;
+    border-color: var(--border-default) !important;
+}
+
+/* === Sidebar nav buttons (the inactive ones) === */
+[data-testid="stSidebar"] button[data-testid="baseButton-secondary"],
+[data-testid="stSidebar"] .stButton > button {
+    color: var(--text-secondary) !important;
+    -webkit-text-fill-color: var(--text-secondary) !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    text-align: left !important;
+}
+[data-testid="stSidebar"] button[data-testid="baseButton-secondary"]:hover,
+[data-testid="stSidebar"] .stButton > button:hover {
+    background: var(--bg-elevated) !important;
+    color: var(--text-primary) !important;
+}
+
+/* === Nav-active label (purple bar) — white text === */
+.nav-active, .nav-active * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* === Metric widgets === */
+[data-testid="stMetric"] label,
+[data-testid="stMetric"] [data-testid="stMetricLabel"] p,
+[data-testid="stMetric"] [data-testid="stMetricLabel"] span {
+    color: var(--text-muted) !important;
+    -webkit-text-fill-color: var(--text-muted) !important;
+}
+[data-testid="stMetric"] [data-testid="stMetricValue"],
+[data-testid="stMetric"] [data-testid="stMetricValue"] div {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+
+/* === Alert / info / warning / error boxes === */
+[data-testid="stAlert"],
+[data-testid="stAlert"] *,
+.stAlert, .stAlert * {
+    color: var(--text-primary) !important;
+}
+[data-testid="stAlert"][data-baseweb="notification"][kind="info"] {
+    background: #EFF6FF !important;
+    border-color: #BFDBFE !important;
+}
+[data-testid="stAlert"][data-baseweb="notification"][kind="warning"] {
+    background: #FFFBEB !important;
+    border-color: #FDE68A !important;
+}
+[data-testid="stAlert"][data-baseweb="notification"][kind="error"] {
+    background: #FEF2F2 !important;
+    border-color: #FECACA !important;
+}
+[data-testid="stAlert"][data-baseweb="notification"][kind="success"] {
+    background: #F0FDF4 !important;
+    border-color: #BBF7D0 !important;
+}
+
+/* === Dataframe / table text === */
+[data-testid="stDataFrame"] *,
+.dataframe *, iframe {
+    color: var(--text-primary) !important;
+}
+
+/* === Code blocks === */
+[data-testid="stCode"] code,
+[data-testid="stCode"] pre,
+.stCode code, .stCode pre {
+    color: var(--text-primary) !important;
+    background: var(--bg-elevated) !important;
+}
+
+/* === Spinner text === */
+[data-testid="stSpinner"] p,
+[data-testid="stSpinner"] span {
+    color: var(--text-secondary) !important;
+}
+
+/* === Expander header === */
+[data-testid="stExpander"] summary span,
+[data-testid="stExpander"] summary p,
+details summary span {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+
+/* === Tab labels === */
+.stTabs [data-baseweb="tab"] p,
+.stTabs [data-baseweb="tab"] span {
+    color: inherit !important;
+}
+
+/* ================================================================ */
+
+
 [data-testid="stNumberInput"] input {
     background: var(--bg-surface) !important;
     border-color: var(--border-default) !important;
@@ -2343,6 +2569,48 @@ def cmd_panel(label: str, lang: str, content: str) -> str:
     )
 
 
+
+# ── Monoline SVG icons (enterprise-grade, matches reference design) ──────────
+# Each icon is a 20×20 viewBox SVG. Rendered via inline HTML.
+_SVG_ICONS: dict[str, str] = {
+    # Knowledge Base categories
+    "release": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>',
+    "jira":    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    "fp":      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    "training":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+    "sensor":  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>',
+    "infra":   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+    # UI actions / section markers
+    "key":     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6M15.5 7.5L19 4M13 10l1.5 1.5"/></svg>',
+    "submit":  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+    "jobs":    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
+    "refresh": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>',
+    "search":  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    "page":    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    "validate":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    "warning": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    "error":   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+    "check":   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    "pin":     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    "link":    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    "settings":'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
+}
+
+
+def svg_icon(name: str, size: int = 16, color: str = "currentColor", extra_style: str = "") -> str:
+    """Return an inline SVG icon wrapped in a <span> for use inside st.markdown HTML."""
+    raw = _SVG_ICONS.get(name, _SVG_ICONS["page"])
+    # Inject width/height/color into the SVG tag
+    svg = raw.replace(
+        'stroke="currentColor"',
+        f'stroke="{color}"',
+    ).replace(
+        "<svg ",
+        f'<svg width="{size}" height="{size}" style="vertical-align:-3px;flex-shrink:0;{extra_style}" ',
+    )
+    return f'<span class="icon-wrap">{svg}</span>'
+
+
 def page_header(title: str, subtitle: str = "") -> None:
     sub_html = f'<div class="page-header-sub">{subtitle}</div>' if subtitle else ""
     st.markdown(f'<div class="page-header"><h2>{title}</h2>{sub_html}</div>', unsafe_allow_html=True)
@@ -2423,7 +2691,11 @@ def login_page():
                                             role=d["role"])
                     st.rerun()
                 else:
-                    st.error(resp.json().get("detail", "Invalid credentials"))
+                    try:
+                        detail = resp.json().get("detail", "Invalid credentials")
+                    except Exception:
+                        detail = resp.text or "Invalid credentials"
+                    st.error(detail)
         elif go:
             st.warning("Enter both username and password.")
 
@@ -3692,6 +3964,737 @@ def compare_page():
 # Admin
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Statistics Page
+# ---------------------------------------------------------------------------
+
+def statistics_page():
+    page_header("Statistics", "// detection rule metrics and release analytics")
+
+    import pandas as pd
+    import plotly.graph_objects as go
+    import plotly.express as px
+
+    # ── Site palette ────────────────────────────────────────────────────────
+    C_PURPLE   = "#7C3AED"
+    C_INDIGO   = "#6366F1"
+    C_TEAL     = "#0D9488"
+    C_AMBER    = "#D97706"
+    C_BLUE     = "#2563EB"
+    C_ROSE     = "#E11D48"
+    BG         = "#FFFFFF"
+    GRID       = "rgba(0,0,0,0.06)"
+    FONT_COLOR = "#374151"
+    SEQ_COLORS = [C_PURPLE, C_INDIGO, C_TEAL, C_AMBER, C_BLUE, C_ROSE]
+
+    def _base_layout(title="", height=280):
+        return dict(
+            title=dict(text=title, font=dict(size=13, color=FONT_COLOR, family="Inter"), x=0),
+            height=height,
+            margin=dict(l=10, r=10, t=36 if title else 16, b=40),
+            paper_bgcolor=BG,
+            plot_bgcolor=BG,
+            font=dict(family="Inter", color=FONT_COLOR, size=11),
+            xaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=10)),
+            yaxis=dict(showgrid=True, gridcolor=GRID, zeroline=False, tickfont=dict(size=10)),
+            showlegend=False,
+        )
+
+    # Period selector
+    col_hdr, col_period = st.columns([3, 1])
+    with col_period:
+        months = st.selectbox("Period", [3, 6, 12], index=2,
+                              format_func=lambda m: f"Last {m} months", key="stats_months")
+
+    # Fetch all data
+    try:
+        ov   = api_get(f"/api/statistics/overview?months={months}").json()
+        rot  = api_get(f"/api/statistics/rules-over-time?months={months}").json()
+        bfmt = api_get(f"/api/statistics/by-format?months={months}").json()
+        btyp = api_get(f"/api/statistics/by-type?months={months}").json()
+        bsta = api_get(f"/api/statistics/by-status?months={months}").json()
+        cont = api_get(f"/api/statistics/contributors?months={months}").json()
+    except Exception as e:
+        st.error(f"Failed to load statistics: {e}")
+        return
+
+    # ── KPI cards ────────────────────────────────────────────────────────────
+    c1, c2, c3, c4 = st.columns(4)
+    kpi_css = ("background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;"
+               "padding:1.2rem 1.4rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);")
+    num_css = "font-size:2.2rem;font-weight:800;color:%s;line-height:1;"
+    lbl_css = ("font-size:0.72rem;color:#6B7280;margin-top:0.4rem;font-weight:600;"
+               "text-transform:uppercase;letter-spacing:0.06em;")
+    for col, value, label, color in [
+        (c1, ov.get("total_rules", 0),        "Total Rules Published", C_PURPLE),
+        (c2, ov.get("total_releases", 0),      "Total Releases",        C_INDIGO),
+        (c3, ov.get("published_releases", 0),  "Published Releases",    C_TEAL),
+        (c4, ov.get("contributors_count", 0),  "Active Contributors",   C_AMBER),
+    ]:
+        with col:
+            st.markdown(
+                f'<div style="{kpi_css}">'
+                f'<div style="{num_css % color}">{value}</div>'
+                f'<div style="{lbl_css}">{label}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown("<div style='height:1.5rem'></div>", unsafe_allow_html=True)
+
+    # ── Rules Published Over Time — Area chart ───────────────────────────────
+    st.markdown("#### Rules Published Over Time")
+    if rot:
+        df_rot = pd.DataFrame(rot).rename(columns={"period": "Period", "count": "Rules"})
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(
+            x=df_rot["Period"], y=df_rot["Rules"],
+            mode="lines+markers",
+            fill="tozeroy",
+            line=dict(color=C_PURPLE, width=2.5),
+            fillcolor="rgba(124,58,237,0.12)",
+            marker=dict(color=C_PURPLE, size=7),
+        ))
+        fig.update_layout(**_base_layout(height=280))
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    else:
+        st.info("No release data in this period.")
+
+    # ── By Format + By Release Type ──────────────────────────────────────────
+    col_fmt, col_typ = st.columns(2)
+
+    with col_fmt:
+        st.markdown("#### By Rule Format")
+        if bfmt:
+            df_fmt = pd.DataFrame(bfmt).rename(columns={"format": "Format", "count": "Rules"})
+            fig = go.Figure(go.Bar(
+                x=df_fmt["Format"], y=df_fmt["Rules"],
+                marker_color=SEQ_COLORS[:len(df_fmt)],
+                text=df_fmt["Rules"], textposition="outside",
+                textfont=dict(size=12, color=FONT_COLOR),
+            ))
+            fig.update_layout(**_base_layout(height=250))
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No data.")
+
+    with col_typ:
+        st.markdown("#### By Release Type")
+        if btyp:
+            df_typ = pd.DataFrame(btyp).rename(columns={"type": "Type", "count": "Releases"})
+            fig = go.Figure(go.Bar(
+                x=df_typ["Type"], y=df_typ["Releases"],
+                marker_color=[C_INDIGO, C_TEAL, C_BLUE, C_PURPLE][:len(df_typ)],
+                text=df_typ["Releases"], textposition="outside",
+                textfont=dict(size=12, color=FONT_COLOR),
+            ))
+            fig.update_layout(**_base_layout(height=250))
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No data.")
+
+    # ── Release Status — Donut ───────────────────────────────────────────────
+    st.markdown("#### Release Status Distribution")
+    if bsta:
+        df_sta = pd.DataFrame(bsta).rename(columns={"status": "Status", "count": "Count"})
+        col_donut, col_bar = st.columns([1, 2])
+        with col_donut:
+            fig = go.Figure(go.Pie(
+                labels=df_sta["Status"], values=df_sta["Count"],
+                hole=0.55,
+                marker=dict(colors=SEQ_COLORS[:len(df_sta)],
+                            line=dict(color="#FFFFFF", width=2)),
+                textinfo="label+percent",
+                textfont=dict(size=11),
+            ))
+            fig.update_layout(
+                height=260,
+                margin=dict(l=10, r=10, t=10, b=10),
+                paper_bgcolor=BG,
+                font=dict(family="Inter", color=FONT_COLOR),
+                showlegend=False,
+            )
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        with col_bar:
+            fig = go.Figure(go.Bar(
+                x=df_sta["Count"], y=df_sta["Status"],
+                orientation="h",
+                marker_color=SEQ_COLORS[:len(df_sta)],
+                text=df_sta["Count"], textposition="auto",
+                textfont=dict(size=12, color="#FFFFFF"),
+            ))
+            layout = _base_layout(height=260)
+            layout["xaxis"], layout["yaxis"] = layout["yaxis"], layout["xaxis"]
+            layout["xaxis"]["showgrid"] = False
+            layout["yaxis"]["showgrid"] = False
+            layout["margin"] = dict(l=10, r=20, t=10, b=10)
+            fig.update_layout(**layout)
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    else:
+        st.info("No data.")
+
+    # ── Top Contributors table ────────────────────────────────────────────────
+    st.markdown("#### Top Contributors")
+    if cont:
+        df_con = pd.DataFrame(cont).rename(columns={
+            "created_by": "Contributor", "count": "Releases", "last_activity": "Last Activity"
+        })
+        if "Last Activity" in df_con.columns:
+            df_con["Last Activity"] = df_con["Last Activity"].apply(
+                lambda x: fmt_date(x) if x else "—"
+            )
+        st.dataframe(df_con, use_container_width=True, hide_index=True)
+    else:
+        st.info("No contributor data.")
+
+
+# ---------------------------------------------------------------------------
+# Syntax Validation Page
+# ---------------------------------------------------------------------------
+
+YARA_EXAMPLE = '''rule GhostHacker_Ransomware
+{
+  meta:
+    id             = "9d3ab811-0036-4226-a243-057d640a4f0e"
+    author         = "Itamar_H"
+    creation_date  = "2025-06-03"
+    score          = 75
+    stability      = "Verified"
+    description    = "Ghosthacker - File encryption malware"
+    classification = "RANSOMWARE"
+    tags           = "Ransomware, CryptoMalware, FileEncryptor"
+    mitre          = "T1486, T1059, T1082, T1490, T1005"
+  strings:
+    $a = "All Your Files Are Encrypted" nocase wide
+    $b = "GhostHacker_ReadMe.txt" nocase
+    $c = ".GhostHacker" wide
+  condition:
+    2 of them
+}'''
+
+SIGMA_EXAMPLE = '''title: Execution of Blindsight LSASS Dump Tool
+id: d290f1ee-6c54-4b01-90e6-d701748f0851
+author: Chen Aviani
+description: Detects execution of the Blindsight tool used to dump LSASS memory
+date: 15/03/2026
+tags:
+    - attack.ta0006
+    - attack.t1003.001
+actions:
+  - mode: "report"
+  - mode: "prevent"
+logsource:
+  category: process_creation
+  product: windows
+detection:
+    selectionProcessName:
+      - Image|contains: '\\blindsight.exe'
+      - ImageBaseName: "blindsight.exe"
+    selectionCommandLine:
+      CommandLine|contains:
+        - 'blindsight'
+    condition: selectionProcessName or selectionCommandLine
+level: high'''
+
+
+def validation_page():
+    page_header("Syntax Validation", "// paste a YARA or Sigma rule — auto-detect and validate")
+
+    col_input, col_result = st.columns([1, 1], gap="large")
+
+    with col_input:
+        st.markdown("#### Rule Input")
+        rule_text = st.text_area(
+            "Paste YARA or Sigma rule",
+            height=420,
+            placeholder="Paste your YARA or Sigma rule here...",
+            key="val_rule_text",
+            label_visibility="collapsed",
+        )
+        btn_col, ex1_col, ex2_col = st.columns([1, 1, 1])
+        with btn_col:
+            validate_clicked = st.button("Validate", type="primary", use_container_width=True)
+        with ex1_col:
+            if st.button("Load YARA Example", use_container_width=True):
+                st.session_state["val_rule_text"] = YARA_EXAMPLE
+                st.rerun()
+        with ex2_col:
+            if st.button("Load Sigma Example", use_container_width=True):
+                st.session_state["val_rule_text"] = SIGMA_EXAMPLE
+                st.rerun()
+
+    with col_result:
+        st.markdown("#### Validation Result")
+        if validate_clicked and rule_text.strip():
+            with st.spinner("Validating..."):
+                try:
+                    r = api_post_json("/api/validation/validate", {"content": rule_text})
+                    result = r.json()
+                except Exception as e:
+                    st.error(f"Validation request failed: {e}")
+                    return
+
+            fmt = result.get("format", "unknown").upper()
+            valid = result.get("valid", False)
+            errors = result.get("errors", [])
+            warnings = result.get("warnings", [])
+
+            # Format badge
+            fmt_color = {"YARA": "#7C3AED", "SIGMA": "#6366F1", "UNKNOWN": "#DC2626"}.get(fmt, "#888")
+            st.markdown(
+                f'<div style="display:inline-flex;align-items:center;gap:0.5rem;margin-bottom:1rem;">'
+                f'<span style="background:{fmt_color};color:#fff;font-size:0.7rem;font-weight:700;'
+                f'padding:0.2rem 0.6rem;border-radius:3px;letter-spacing:0.08em;">{fmt}</span>'
+                f'<span style="color:{"#16A34A" if valid and not errors else "#DC2626"};font-weight:600;">'
+                f'{"✓ Valid" if valid and not errors else "✗ Invalid"}</span>'
+                f'<span style="color:var(--text-muted);font-size:0.85rem;">'
+                f'— {len(errors)} error(s), {len(warnings)} warning(s)</span>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+
+            if valid and not errors:
+                st.success(f"Rule is valid.{f' ({len(warnings)} warning(s))' if warnings else ''}")
+
+            if errors:
+                st.markdown("**Errors**")
+                for e in errors:
+                    field = f"**{e.get('field')}:** " if e.get("field") else ""
+                    line = f" *(line {e['line']})*" if e.get("line") else ""
+                    st.markdown(
+                        f'<div style="background:#FEF2F2;border-left:3px solid #DC2626;padding:0.5rem 0.75rem;'
+                        f'margin-bottom:0.4rem;border-radius:0 4px 4px 0;font-size:0.85rem;display:flex;gap:0.5rem;align-items:flex-start;">'
+                        + svg_icon("error", 15, "#DC2626", "margin-top:1px;flex-shrink:0;") +
+                        f'<span>{field}{e.get("message","")}{line}</span></div>',
+                        unsafe_allow_html=True
+                    )
+
+            if warnings:
+                st.markdown("**Warnings**")
+                for w in warnings:
+                    field = f"**{w.get('field')}:** " if w.get("field") else ""
+                    line = f" *(line {w['line']})*" if w.get("line") else ""
+                    st.markdown(
+                        f'<div style="background:#FFFBEB;border-left:3px solid #D97706;padding:0.5rem 0.75rem;'
+                        f'margin-bottom:0.4rem;border-radius:0 4px 4px 0;font-size:0.85rem;display:flex;gap:0.5rem;align-items:flex-start;">'
+                        + svg_icon("warning", 15, "#D97706", "margin-top:1px;flex-shrink:0;") +
+                        f'<span>{field}{w.get("message","")}{line}</span></div>',
+                        unsafe_allow_html=True
+                    )
+
+        elif validate_clicked:
+            st.warning("Paste a rule first.")
+        else:
+            st.markdown(
+                '<div style="background:var(--bg-elevated);border:1px dashed var(--border-default);'
+                'border-radius:8px;padding:3rem;text-align:center;color:var(--text-muted);">'
+                'Paste a rule on the left and click Validate</div>',
+                unsafe_allow_html=True
+            )
+
+
+# ---------------------------------------------------------------------------
+# VirusTotal Retrohunt Page
+# ---------------------------------------------------------------------------
+
+def virustotal_page():
+    page_header("VT Retrohunt", "// VirusTotal retrohunt — submit, track, filter matches")
+
+    # API Key section
+    st.markdown("#### VirusTotal API Key")
+    api_key_col, save_col, clear_col = st.columns([4, 1, 1])
+    with api_key_col:
+        vt_key = st.text_input(
+            "VT API Key",
+            type="password",
+            value=st.session_state.get("vt_api_key", ""),
+            placeholder="Enter your VirusTotal API key (v3)...",
+            label_visibility="collapsed",
+            key="vt_key_input",
+        )
+    with save_col:
+        if st.button("Save Key", use_container_width=True):
+            st.session_state["vt_api_key"] = vt_key.strip()
+            st.success("Saved!")
+    with clear_col:
+        if st.button("Clear", use_container_width=True):
+            st.session_state["vt_api_key"] = ""
+            st.rerun()
+
+    stored_key = st.session_state.get("vt_api_key", "").strip()
+    if stored_key:
+        st.markdown(
+            f'<div style="font-size:0.8rem;color:#16A34A;margin-bottom:0.5rem;">'
+            f'✓ Key set — stored in session only, sent as request header</div>',
+            unsafe_allow_html=True
+        )
+    else:
+        st.markdown(
+            '<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.5rem;">'
+            'No key set — running in demo mode with sample data</div>',
+            unsafe_allow_html=True
+        )
+
+    st.markdown("---")
+
+    def vt_headers():
+        h = get_headers().copy()
+        if stored_key:
+            h["X-VT-Api-Key"] = stored_key
+        return h
+
+    tab_submit, tab_jobs = st.tabs(["Submit Retrohunt", "My Jobs"])
+
+    # ── Submit tab ──
+    with tab_submit:
+        st.markdown("#### YARA Rule")
+        yara_rule = st.text_area(
+            "YARA rule for retrohunt",
+            height=260,
+            placeholder='rule MyRule {\n  strings:\n    $a = "suspicious"\n  condition: $a\n}',
+            label_visibility="collapsed",
+            key="vt_yara_input",
+        )
+        corpus_col, submit_col = st.columns([2, 1])
+        with corpus_col:
+            corpus = st.selectbox("Corpus", ["main", "goodware"], key="vt_corpus")
+        with submit_col:
+            st.markdown("<div style='height:1.7rem'></div>", unsafe_allow_html=True)
+            submit_btn = st.button("Submit", type="primary", use_container_width=True, key="vt_submit_btn")
+
+        if submit_btn:
+            if not yara_rule.strip():
+                st.warning("Paste a YARA rule first.")
+            else:
+                with st.spinner("Submitting retrohunt job..."):
+                    try:
+                        r = requests.post(
+                            f"{API}/api/virustotal/retrohunt",
+                            json={"content": yara_rule, "corpus": corpus},
+                            headers=vt_headers(),
+                        )
+                        data = r.json()
+                    except Exception as e:
+                        st.error(f"Request failed: {e}")
+                        data = {}
+
+                if data.get("configured") is False:
+                    st.info("Running in demo mode — set your VT API key above for real submissions.")
+                if data.get("job"):
+                    job = data["job"]
+                    st.success(f"✓ Job submitted — ID: `{job.get('id')}` — Status: **{job.get('status')}**")
+                elif data.get("error"):
+                    st.error(f"VT error: {data['error']}")
+
+    # ── Jobs tab ──
+    with tab_jobs:
+        refresh_col, _ = st.columns([1, 5])
+        with refresh_col:
+            refresh = st.button("Refresh", key="vt_refresh")
+
+        with st.spinner("Loading jobs..."):
+            try:
+                jobs_data = requests.get(
+                    f"{API}/api/virustotal/retrohunt",
+                    headers=vt_headers(),
+                ).json()
+            except Exception as e:
+                st.error(f"Failed to load jobs: {e}")
+                return
+
+        is_demo = not jobs_data.get("configured", True)
+        if is_demo:
+            st.info("Demo mode — showing sample jobs. Enter your VT API key to see real jobs.")
+
+        jobs = jobs_data.get("jobs", [])
+        if not jobs:
+            st.markdown("No jobs yet. Submit a YARA rule first.")
+            return
+
+        # Job selector
+        job_options = {
+            f"{j.get('id','')} — {j.get('status','')} — {j.get('num_matches',0)} matches": j
+            for j in jobs
+        }
+        selected_label = st.selectbox("Select job", list(job_options.keys()), key="vt_job_select")
+        selected_job = job_options[selected_label]
+
+        job_id = selected_job.get("id", "")
+        status_color = {"finished": "#16A34A", "running": "#D97706", "queued": "#6366F1"}.get(
+            selected_job.get("status", ""), "#888"
+        )
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            st.markdown(f'<div style="font-weight:600;color:{status_color};">{selected_job.get("status","?").upper()}</div>', unsafe_allow_html=True)
+            st.caption("Status")
+        with c2:
+            st.metric("Matches", selected_job.get("num_matches", 0))
+        with c3:
+            st.metric("Corpus", selected_job.get("corpus", "—"))
+        with c4:
+            cd = selected_job.get("creation_date")
+            date_str = datetime.fromtimestamp(cd).strftime("%Y-%m-%d %H:%M") if cd else "—"
+            st.metric("Submitted", date_str)
+
+        # Tag filter chips using multiselect
+        st.markdown("#### Filter by Tag")
+        tag_options = ["PS", "Executable", "Document", "Script", "Archive", "DLL", "Trojan", "PE", "PDF", "Office", "ELF", "macOS"]
+        selected_tags = st.multiselect(
+            "Tags",
+            tag_options,
+            label_visibility="collapsed",
+            key="vt_tag_filter",
+        )
+        tags_param = ",".join(selected_tags) if selected_tags else None
+
+        with st.spinner("Loading matches..."):
+            try:
+                url = f"{API}/api/virustotal/retrohunt/{job_id}/matches"
+                params = {}
+                if tags_param:
+                    params["tags"] = tags_param
+                matches_data = requests.get(url, headers=vt_headers(), params=params).json()
+            except Exception as e:
+                st.error(f"Failed to load matches: {e}")
+                return
+
+        matches = matches_data.get("matches", [])
+        st.markdown(f"#### Matches ({len(matches)})")
+
+        if not matches:
+            st.info("No matches found for selected filters." if selected_tags else "No matches for this job.")
+        else:
+            import pandas as pd
+            rows = []
+            for m in matches:
+                sha = m.get("sha256", "")
+                rows.append({
+                    "File Name": m.get("file_name", "unknown"),
+                    "SHA256": sha[:16] + "…" if len(sha) > 16 else sha,
+                    "Full SHA256": sha,
+                    "Tags": ", ".join((m.get("tags") or [])[:4]),
+                    "Detection": m.get("detection_ratio", "—"),
+                    "First Seen": fmt_date(m["first_submission_date"]) if m.get("first_submission_date") else "—",
+                })
+            df = pd.DataFrame(rows)
+            st.dataframe(
+                df[["File Name", "SHA256", "Tags", "Detection", "First Seen"]],
+                use_container_width=True,
+                hide_index=True,
+            )
+            # Full SHA copy section
+            with st.expander("Full SHA256 values (click to expand + copy)"):
+                for m in matches:
+                    sha = m.get("sha256", "")
+                    st.code(sha, language=None)
+
+
+# ---------------------------------------------------------------------------
+# Confluence Knowledge Base Page
+# ---------------------------------------------------------------------------
+
+def confluence_page():
+    page_header("Knowledge Base", "// Confluence docs — procedures, training, sensor guides")
+
+    CATEGORIES = [
+        {"id": "release",  "label": "Release Procedures", "icon": "release"},
+        {"id": "jira",     "label": "Jira Guides",        "icon": "jira"},
+        {"id": "fp",       "label": "FP Management",      "icon": "fp"},
+        {"id": "training", "label": "Training Materials",  "icon": "training"},
+        {"id": "sensor",   "label": "Sensor Docs",         "icon": "sensor"},
+        {"id": "infra",    "label": "Backend / Infra",     "icon": "infra"},
+    ]
+
+    # Check if configured
+    try:
+        pages_resp = api_get("/api/confluence/pages").json()
+        is_configured = pages_resp.get("configured", False)
+    except Exception:
+        is_configured = False
+        pages_resp = {"configured": False, "categories": [], "pages": []}
+
+    # ── Atlassian credentials panel ──────────────────────────────────────────
+    role = st.session_state.get("role", "")
+    can_configure = role in ("admin", "manager", "release_manager", "researcher")
+
+    with st.expander(
+        "  Atlassian / Confluence Connection" + (" — Connected" if is_configured else " — Not connected"),
+        expanded=not is_configured,
+    ):
+        if not can_configure:
+            st.info("Contact an admin to configure the Confluence connection.")
+        else:
+            st.markdown(
+                '<div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.8rem;">'
+                'Credentials are saved to the backend <code>.env</code> file and take effect immediately '
+                '— no restart required.</div>',
+                unsafe_allow_html=True
+            )
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                conf_url = st.text_input(
+                    "Confluence Base URL",
+                    placeholder="https://yourorg.atlassian.net",
+                    value=st.session_state.get("conf_cred_url", ""),
+                    key="conf_cred_url_input",
+                )
+            with c2:
+                conf_email = st.text_input(
+                    "User Email",
+                    placeholder="you@company.com",
+                    value=st.session_state.get("conf_cred_email", ""),
+                    key="conf_cred_email_input",
+                )
+            with c3:
+                conf_token = st.text_input(
+                    "API Token",
+                    type="password",
+                    placeholder="Atlassian API token…",
+                    value=st.session_state.get("conf_cred_token", ""),
+                    key="conf_cred_token_input",
+                )
+            st.markdown(
+                '<div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.3rem;">'
+                'Generate your API token at '
+                '<a href="https://id.atlassian.com/manage-profile/security/api-tokens" '
+                'target="_blank" style="color:var(--purple-accent);">id.atlassian.com → Security → API tokens</a>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+            save_col, _ = st.columns([2, 8])
+            with save_col:
+                if st.button("Save Credentials", type="primary", use_container_width=True, key="conf_save_creds"):
+                    if not any([conf_url.strip(), conf_email.strip(), conf_token.strip()]):
+                        st.warning("Fill in at least one field to save.")
+                    else:
+                        try:
+                            resp = api_post_json("/api/confluence/credentials", {
+                                "base_url": conf_url.strip(),
+                                "api_token": conf_token.strip(),
+                                "user_email": conf_email.strip(),
+                            })
+                            if resp.get("saved"):
+                                st.success("Credentials saved to .env — Confluence is now connected.")
+                                st.session_state["conf_cred_url"] = conf_url.strip()
+                                st.session_state["conf_cred_email"] = conf_email.strip()
+                                st.session_state["conf_cred_token"] = conf_token.strip()
+                                st.rerun()
+                            else:
+                                st.error(f"Save failed: {resp}")
+                        except Exception as e:
+                            st.error(f"Error saving credentials: {e}")
+
+    if not is_configured:
+        st.markdown(
+            '<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;'
+            'padding:1rem 1.2rem;margin-bottom:1.2rem;font-size:0.9rem;display:flex;gap:0.6rem;align-items:flex-start;">'
+            + svg_icon("warning", 16, "#D97706", "margin-top:2px;flex-shrink:0;") +
+            '<span>You can still browse the category structure below, but search and page loading '
+            'require an active Confluence connection.</span></div>',
+            unsafe_allow_html=True
+        )
+
+    # Search bar
+    search_col, btn_col = st.columns([5, 1])
+    with search_col:
+        query = st.text_input("Search Confluence", placeholder="Type to search docs, procedures, guides...",
+                              label_visibility="collapsed", key="conf_query")
+    with btn_col:
+        search_clicked = st.button("Search", use_container_width=True, type="primary")
+
+    # Category buttons
+    st.markdown("#### Browse by Category")
+    cat_cols = st.columns(len(CATEGORIES))
+    selected_cat = st.session_state.get("conf_cat")
+    for i, cat in enumerate(CATEGORIES):
+        with cat_cols[i]:
+            active = selected_cat == cat["id"]
+            btn_style = "primary" if active else "secondary"
+            if st.button(cat["label"], key=f"cat_{cat['id']}",
+                         use_container_width=True, type=btn_style):
+                st.session_state["conf_cat"] = cat["id"] if not active else None
+                st.rerun()
+
+    st.markdown("---")
+
+    # Search results
+    if search_clicked and query.strip():
+        with st.spinner("Searching..."):
+            try:
+                results = api_get(f"/api/confluence/search?q={query}").json()
+                items = results.get("results", [])
+            except Exception as e:
+                st.error(f"Search failed: {e}")
+                items = []
+
+        if not items:
+            st.info("No results found. Try a different query.")
+        else:
+            st.markdown(f"**{len(items)} result(s)** for *{query}*")
+            for item in items:
+                with st.expander(f"{item.get('title', 'Untitled')} — {item.get('space', '')}"):
+                    snippet = item.get("snippet", "")
+                    if snippet:
+                        st.markdown(snippet)
+                    if item.get("id"):
+                        if st.button(f"Load full page: {item['title']}", key=f"load_{item['id']}"):
+                            try:
+                                pg = api_get(f"/api/confluence/page/{item['id']}").json()
+                                st.text_area("Content", pg.get("content", "No content"), height=300)
+                                if pg.get("url"):
+                                    st.markdown(f"[Open in Confluence ↗]({pg['url']})")
+                            except Exception as e:
+                                st.error(f"Failed to load: {e}")
+        return
+
+    # Category page list
+    if selected_cat and is_configured:
+        cat_info = next((c for c in CATEGORIES if c["id"] == selected_cat), None)
+        if cat_info:
+            st.markdown(f"#### {cat_info['label']}")
+            with st.spinner("Loading pages..."):
+                try:
+                    results = api_get(f"/api/confluence/search?q={cat_info['label']}").json()
+                    items = results.get("results", [])
+                except Exception:
+                    items = []
+
+            if not items:
+                st.info("No pages found for this category. Make sure your Confluence space has pages labelled correctly.")
+            else:
+                for item in items:
+                    with st.expander(f"{item.get('title', 'Untitled')}"):
+                        if item.get("snippet"):
+                            st.markdown(item["snippet"])
+                        if item.get("id") and st.button("Load content", key=f"pg_{item['id']}"):
+                            try:
+                                pg = api_get(f"/api/confluence/page/{item['id']}").json()
+                                st.text_area("Page content", pg.get("content", ""), height=300)
+                                if pg.get("url"):
+                                    st.markdown(f"[Open in Confluence ↗]({pg['url']})")
+                            except Exception as e:
+                                st.error(f"Failed: {e}")
+    elif selected_cat and not is_configured:
+        st.info("Connect Confluence to browse category pages.")
+    else:
+        # Show category grid as cards
+        st.markdown("Select a category above to browse pages, or use the search bar.")
+        card_css = ("background:var(--bg-surface);border:1px solid var(--border-default);"
+                    "border-radius:10px;padding:1.4rem 1rem;text-align:center;cursor:pointer;"
+                    "box-shadow:var(--shadow-card);transition:border-color 0.15s,box-shadow 0.15s;")
+        cols = st.columns(3)
+        for i, cat in enumerate(CATEGORIES):
+            with cols[i % 3]:
+                icon_html = svg_icon(cat["icon"], 32, "var(--purple-accent)")
+                st.markdown(
+                    f'<div style="{card_css}">'
+                    f'<div style="display:flex;justify-content:center;margin-bottom:0.6rem;">{icon_html}</div>'
+                    f'<div style="font-weight:600;font-size:0.9rem;color:var(--text-primary);">{cat["label"]}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True
+                )
+
+
 def admin_page():
     page_header("Admin", "// engine and repository configuration")
 
@@ -4029,14 +5032,24 @@ def main():
             f'</div>', unsafe_allow_html=True)
 
         current_page = st.session_state.get("page", "dashboard")
-        pages = ["dashboard", "upload", "history", "compare"]
+        pages = ["dashboard", "upload", "history", "compare", "statistics", "validation", "virustotal", "confluence"]
         labels = {"dashboard": "Dashboard", "upload": "New Release",
-                  "history": "History", "compare": "Compare"}
+                  "history": "History", "compare": "Compare",
+                  "statistics": "Statistics", "validation": "Syntax Validation",
+                  "virustotal": "VT Retrohunt", "confluence": "Knowledge Base"}
         icons = {"dashboard": "\u25A0", "upload": "\u25B2",
-                 "history": "\u25CF", "compare": "\u25C6"}
+                 "history": "\u25CF", "compare": "\u25C6",
+                 "statistics": "\u25A3", "validation": "\u2714",
+                 "virustotal": "\u25D5", "confluence": "\u25A6"}
 
+        # Role-based visibility
         if role not in ("researcher", "release_manager", "admin"):
             pages = [p for p in pages if p != "upload"]
+        if role == "tam":
+            # TAM sees only: statistics, history, confluence
+            pages = ["statistics", "history", "confluence"]
+        elif role not in ("researcher", "release_manager", "admin", "manager"):
+            pages = [p for p in pages if p != "virustotal"]
         if role == "admin":
             pages.append("admin")
             labels["admin"] = "Admin"
@@ -4072,6 +5085,10 @@ def main():
         "history": history_page,
         "compare": compare_page,
         "admin": admin_page,
+        "statistics": statistics_page,
+        "validation": validation_page,
+        "virustotal": virustotal_page,
+        "confluence": confluence_page,
     }
     route.get(st.session_state.get("page", "dashboard"), dashboard_page)()
 

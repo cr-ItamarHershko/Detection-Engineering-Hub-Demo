@@ -15,7 +15,7 @@ from app.models.models import (
     Release, ReleaseItem, ReleaseStatus, ReleaseType, RuleFormat, AuditLog, User, UserRole,
 )
 from app.schemas.schemas import (
-    ReleaseOut, ReleaseSummaryOut,
+    ReleaseOut, ReleaseOutTAM, ReleaseSummaryOut,
     CommitMessageSuggestion, GitInstructions,
     CommitVerificationRequest, CommitVerificationResult,
 )
@@ -204,12 +204,14 @@ async def prepare_release(
     return release
 
 
-@router.get("/{release_id}", response_model=ReleaseOut)
+@router.get("/{release_id}")
 def get_release(release_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     release = db.query(Release).filter(Release.id == release_id).first()
     if not release:
         raise HTTPException(status_code=404, detail="Release not found")
-    return release
+    if current_user.role == UserRole.TAM:
+        return ReleaseOutTAM.model_validate(release)
+    return ReleaseOut.model_validate(release)
 
 
 @router.get("/", response_model=list[ReleaseSummaryOut])
@@ -306,7 +308,7 @@ def confirm_publish(
 
 
 @router.get("/{release_id}/commit-message", response_model=CommitMessageSuggestion)
-def get_commit_message(release_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_commit_message(release_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(UserRole.RESEARCHER, UserRole.RELEASE_MANAGER, UserRole.MANAGER, UserRole.VIEWER, UserRole.ADMIN))):
     release = db.query(Release).filter(Release.id == release_id).first()
     if not release:
         raise HTTPException(status_code=404, detail="Release not found")
@@ -318,7 +320,7 @@ def get_commit_message(release_id: int, db: Session = Depends(get_db), current_u
 
 
 @router.get("/{release_id}/git-instructions", response_model=GitInstructions)
-def get_git_instructions(release_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_git_instructions(release_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(UserRole.RESEARCHER, UserRole.RELEASE_MANAGER, UserRole.MANAGER, UserRole.VIEWER, UserRole.ADMIN))):
     """
     Return manual git instructions for the user.
     The platform does NOT execute these commands.

@@ -9,8 +9,12 @@ import { Badge } from "@/components/ui/badge";
 
 const navItems = [
   { href: "/", label: "Dashboard", roles: null },
+  { href: "/statistics", label: "Statistics", roles: null },
   { href: "/upload", label: "New Release", roles: ["researcher", "release_manager", "admin"] as const },
   { href: "/history", label: "History", roles: null },
+  { href: "/confluence", label: "Confluence", roles: null },
+  { href: "/validation", label: "Validation", roles: null },
+  { href: "/virustotal", label: "VT Retrohunt", roles: ["researcher", "release_manager", "admin"] as const },
   { href: "/compare", label: "Compare", roles: null },
   { href: "/admin", label: "Admin", roles: ["admin"] as const },
 ];
