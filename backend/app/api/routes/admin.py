@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.auth import require_role
+from app.core.auth import require_role, get_current_user
 from app.models.models import Engine, Repository, User, UserRole
 from app.schemas.schemas import EngineOut, EngineCreate, RepositoryOut, RepositoryCreate
 

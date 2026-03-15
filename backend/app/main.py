@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import releases, upload, compare, history, admin, health, auth, statistics, confluence, validation, virustotal
+from app.api.routes import releases, upload, compare, history, admin, health, auth, statistics, confluence, validation, virustotal, notebook, engines
 from app.core.config import settings
 
 app = FastAPI(title=settings.APP_NAME, version="0.1.0")
@@ -25,3 +25,5 @@ app.include_router(confluence.router, prefix="/api/confluence", tags=["confluenc
 app.include_router(validation.router, prefix="/api/validation", tags=["validation"])
 app.include_router(virustotal.router, prefix="/api/virustotal", tags=["virustotal"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
+app.include_router(engines.router, prefix="/api/engines", tags=["engines"])
+app.include_router(notebook.router, prefix="/api/notebook", tags=["notebook"])

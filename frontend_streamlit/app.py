@@ -3070,113 +3070,476 @@ def dashboard_page():
 
 
 # ---------------------------------------------------------------------------
-# Prepare New Release (Upload)
 # ---------------------------------------------------------------------------
+# Prepare New Release (Upload) — Engine-first workflow
+# ---------------------------------------------------------------------------
+
+# SVG icons for the engine picker
+ICON_CPU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>'
+ICON_NOTEBOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'
+ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>'
+ICON_UPLOAD_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+
+
+def _get_engines() -> list[dict]:
+    """Fetch engines from the public engines endpoint."""
+    try:
+        resp = api_get("/api/engines")
+        if resp.ok:
+            return resp.json()
+    except Exception:
+        pass
+    return []
+
+
+def _group_engines(engines: list[dict]) -> list[dict]:
+    """
+    Group engines for the picker UI.
+    VPP and VFP share a card because they use the same YARA workflow.
+    Returns a list of card-dicts: {label, engines, formats, ids}.
+    """
+    VPP_VFP = {"VPP", "VFP"}
+    groups = []
+    seen = set()
+    vpp_vfp_engines = [e for e in engines if e["name"].upper() in VPP_VFP]
+    other_engines = [e for e in engines if e["name"].upper() not in VPP_VFP]
+
+    if vpp_vfp_engines:
+        all_formats = sorted({f for e in vpp_vfp_engines for f in e.get("supported_formats", [])})
+        groups.append({
+            "label": " / ".join(e["name"] for e in vpp_vfp_engines),
+            "description": " · ".join(
+                e.get("description") or e["name"] for e in vpp_vfp_engines
+            ),
+            "engines": vpp_vfp_engines,
+            "formats": all_formats,
+            "ids": [e["id"] for e in vpp_vfp_engines],
+        })
+        for e in vpp_vfp_engines:
+            seen.add(e["name"].upper())
+
+    for e in other_engines:
+        if e["name"].upper() in seen:
+            continue
+        groups.append({
+            "label": e["name"],
+            "description": e.get("description") or e["name"],
+            "engines": [e],
+            "formats": sorted(e.get("supported_formats", [])),
+            "ids": [e["id"]],
+        })
+        seen.add(e["name"].upper())
+
+    return groups
+
 
 def upload_page():
     page_header("Prepare New Release", "// upload, parse, configure, prepare")
 
-    has_parsed = st.session_state.get("parse_result") is not None
+    # ── Wizard state ──────────────────────────────────────────────────────────
+    # Steps: "pick_engine" → "upload_rules" → "run_notebook" → "configure" → done
+    step = st.session_state.get("release_step", "pick_engine")
+    sel_group = st.session_state.get("release_engine_group")  # dict from _group_engines
 
-    if not has_parsed:
+    # ── Step 1: Engine picker ─────────────────────────────────────────────────
+    if step == "pick_engine":
         st.markdown(build_stepper([
-            ("Upload & Parse", "active"),
-            ("Review & Configure", "upcoming"),
-            ("Prepare", "upcoming"),
+            ("Select Engine", "active"),
+            ("Upload Rules", "upcoming"),
+            ("Run Automation", "upcoming"),
+            ("Configure & Prepare", "upcoming"),
         ]), unsafe_allow_html=True)
+
+        engines = _get_engines()
+        if not engines:
+            st.warning("No engines configured yet. Ask your admin to add engines in the Admin tab.")
+            return
+
+        groups = _group_engines(engines)
+
+        st.markdown(
+            '<p style="color:var(--text-secondary);font-size:0.93rem;margin:0.5rem 0 1.25rem;">Select the detection engine you are preparing a release for.</p>',
+            unsafe_allow_html=True,
+        )
+
+        # Render engine cards in columns (max 3 per row)
+        cols = st.columns(min(len(groups), 3), gap="medium")
+        for idx, group in enumerate(groups):
+            col = cols[idx % min(len(groups), 3)]
+            with col:
+                fmt_badges = "".join(
+                    f'<span style="background:var(--sprint-bg);color:var(--sprint-accent);border:1px solid var(--sprint-border);'
+                    f'border-radius:4px;padding:2px 8px;font-size:0.73rem;font-weight:600;font-family:JetBrains Mono,monospace;'
+                    f'text-transform:uppercase;margin-right:4px;">{f}</span>'
+                    for f in group["formats"]
+                )
+                st.markdown(
+                    f'<div style="background:#FFFFFF;border:2px solid var(--border-default);border-radius:12px;'
+                    f'padding:1.25rem 1.25rem 1rem;cursor:pointer;transition:border-color .15s,box-shadow .15s;'
+                    f'box-shadow:var(--shadow-card);">'
+                    f'<div style="display:flex;align-items:center;gap:10px;margin-bottom:0.5rem;">'
+                    f'<span style="color:var(--purple-accent);width:22px;height:22px;display:inline-flex;">{ICON_CPU}</span>'
+                    f'<span style="font-weight:700;font-size:1.05rem;color:var(--text-primary);">{group["label"]}</span>'
+                    f'</div>'
+                    f'<div style="color:var(--text-muted);font-size:0.82rem;margin-bottom:0.75rem;min-height:2em;">{group["description"]}</div>'
+                    f'<div style="display:flex;flex-wrap:wrap;gap:4px;">{fmt_badges}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button(f"Select {group['label']}", key=f"pick_{idx}", use_container_width=True, type="primary"):
+                    st.session_state["release_engine_group"] = group
+                    st.session_state["release_step"] = "upload_rules"
+                    st.session_state.pop("parse_result", None)
+                    st.session_state.pop("release_notebook_bytes", None)
+                    st.session_state.pop("release_notebook_name", None)
+                    st.session_state.pop("release_run_id", None)
+                    st.rerun()
+        return
+
+    # ── Back button helper ────────────────────────────────────────────────────
+    def _back(to_step: str):
+        st.session_state["release_step"] = to_step
+        if to_step == "pick_engine":
+            st.session_state.pop("release_engine_group", None)
+            st.session_state.pop("parse_result", None)
+        st.rerun()
+
+    # ── Step 2: Upload Rules ──────────────────────────────────────────────────
+    if step == "upload_rules":
+        has_parsed = st.session_state.get("parse_result") is not None
+
+        st.markdown(build_stepper([
+            ("Select Engine", "done"),
+            ("Upload Rules", "active"),
+            ("Run Automation", "upcoming"),
+            ("Configure & Prepare", "upcoming"),
+        ]), unsafe_allow_html=True)
+
+        st.markdown(
+            f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
+            f'padding:0.6rem 1rem;margin-bottom:1rem;display:flex;align-items:center;gap:8px;">'
+            f'<span style="color:var(--purple-accent);width:18px;height:18px;display:inline-flex;">{ICON_CPU}</span>'
+            f'<span style="color:var(--text-secondary);font-size:0.88rem;">Engine: '
+            f'<b style="color:var(--purple-accent);">{sel_group["label"]}</b> — '
+            f'accepted formats: {", ".join(f"<code>{f}</code>" for f in sel_group["formats"])}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
         st.markdown(
             f'<div class="trust-banner">'
             f'<span class="trust-icon" style="color:var(--amber-accent);display:inline-flex;">{ICON_LOCK}</span>'
             f'<div>This workflow prepares a release package. It does <b>not</b> commit or push to Git. '
             f'After preparation, you will receive instructions to run git commands yourself.</div>'
-            f'</div>', unsafe_allow_html=True)
+            f'</div>', unsafe_allow_html=True,
+        )
 
-    uploaded_files = st.file_uploader(
-        "Upload detection rule files",
-        type=["json", "yar", "yara", "yml", "yaml"],
-        accept_multiple_files=True,
-        help="Supported: JSON, YARA (.yar/.yara), Sigma (.yml/.yaml)")
+        uploaded_files = st.file_uploader(
+            "Upload detection rule files",
+            type=["json", "yar", "yara", "yml", "yaml"],
+            accept_multiple_files=True,
+            help="Supported: JSON, YARA (.yar/.yara), Sigma (.yml/.yaml)",
+        )
 
-    if not uploaded_files:
-        if not has_parsed:
+        if not uploaded_files:
             st.markdown(
                 '<div class="empty-state">'
                 '<div class="empty-state-title">Upload rule files to begin</div>'
                 '<div class="empty-state-sub">Drag and drop or click Browse files above</div>'
-                '</div>', unsafe_allow_html=True)
+                '</div>', unsafe_allow_html=True,
+            )
+            if st.button("← Back to Engine Select", key="back_from_rules"):
+                _back("pick_engine")
+            return
+
+        col_parse, col_back = st.columns([3, 1])
+        with col_parse:
+            parse_btn = st.button("Parse & Validate", type="primary", use_container_width=True)
+        with col_back:
+            if st.button("← Back", key="back_upload", use_container_width=True):
+                _back("pick_engine")
+
+        if parse_btn:
+            with st.spinner("Parsing files..."):
+                files = [("files", (f.name, f.getvalue(), "application/octet-stream")) for f in uploaded_files]
+                resp = api_post("/api/upload/parse-multiple", files=files)
+                if resp.ok:
+                    st.session_state.parse_result = resp.json()
+                    # Also store uploaded file bytes for later notebook execution
+                    st.session_state["release_rule_files"] = [
+                        (f.name, f.getvalue()) for f in uploaded_files
+                    ]
+                    st.session_state["release_uploaded_files_ref"] = [
+                        (f.name, f.getvalue()) for f in uploaded_files
+                    ]
+                    st.rerun()
+                else:
+                    st.error(f"Parse failed: {resp.text}")
+                    return
+
+        parse_result = st.session_state.get("parse_result")
+        if not parse_result:
+            return
+
+        st.markdown(f'<div class="sec">Parsed Rules — {parse_result["total_rules"]} found</div>',
+                    unsafe_allow_html=True)
+
+        all_rules = []
+        for fr in parse_result["files"]:
+            fmt = fr.get("format", "?")
+            st.markdown(f'**{fr["filename"]}** — {fr["rules_found"]} rules '
+                        f'<span class="rule-fmt">{fmt}</span>', unsafe_allow_html=True)
+            for e in fr.get("validation_errors", []):
+                st.error(e)
+            for w in fr.get("validation_warnings", []):
+                st.warning(w)
+            all_rules.extend(fr["rules"])
+
+        if not all_rules:
+            st.warning("No valid rules found in the uploaded files.")
+            return
+
+        st.markdown("")
+        if st.button("Continue to Run Automation →", type="primary", use_container_width=True):
+            st.session_state["release_step"] = "run_notebook"
+            st.rerun()
         return
 
-    if st.button("Parse & Validate", type="primary"):
-        with st.spinner("Parsing files..."):
-            files = [("files", (f.name, f.getvalue(), "application/octet-stream")) for f in uploaded_files]
-            resp = api_post("/api/upload/parse-multiple", files=files)
-            if resp.ok:
-                st.session_state.parse_result = resp.json()
+    # ── Step 3: Run Notebook ──────────────────────────────────────────────────
+    if step == "run_notebook":
+        st.markdown(build_stepper([
+            ("Select Engine", "done"),
+            ("Upload Rules", "done"),
+            ("Run Automation", "active"),
+            ("Configure & Prepare", "upcoming"),
+        ]), unsafe_allow_html=True)
+
+        st.markdown(
+            f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
+            f'padding:0.6rem 1rem;margin-bottom:1rem;display:flex;align-items:center;gap:8px;">'
+            f'<span style="color:var(--purple-accent);width:18px;height:18px;display:inline-flex;">{ICON_CPU}</span>'
+            f'<span style="color:var(--text-secondary);font-size:0.88rem;">Engine: '
+            f'<b style="color:var(--purple-accent);">{sel_group["label"]}</b></span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        run_id = st.session_state.get("release_run_id")
+        run_done = st.session_state.get("release_run_done", False)
+
+        if not run_id:
+            # ── Upload notebook UI ────────────────────────────────────────────
+            st.markdown(
+                f'<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;'
+                f'padding:0.75rem 1rem;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;">'
+                f'<span style="color:#16A34A;width:18px;height:18px;flex-shrink:0;margin-top:1px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
+                f'<div style="font-size:0.88rem;color:#166534;">'
+                f'<b>Upload your automation notebook (.ipynb)</b><br>'
+                f'This notebook will be executed with your rule files in the same working directory. '
+                f'Reference them in your notebook as relative paths (e.g. <code>rules/my_rule.yar</code>).'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+
+            nb_file = st.file_uploader(
+                "Automation notebook (.ipynb)",
+                type=["ipynb"],
+                key="nb_upload",
+                help="Upload the Jupyter notebook that automates your release pipeline",
+            )
+
+            col_run, col_back, col_skip = st.columns([3, 1, 2])
+            with col_back:
+                if st.button("← Back", key="back_nb", use_container_width=True):
+                    _back("upload_rules")
+            with col_skip:
+                if st.button("Skip automation →", key="skip_nb", use_container_width=True,
+                             help="Go straight to release configuration without running a notebook"):
+                    st.session_state["release_step"] = "configure"
+                    st.rerun()
+            with col_run:
+                run_btn = st.button(
+                    "Run Notebook",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=nb_file is None,
+                    key="run_nb_btn",
+                )
+
+            if run_btn and nb_file:
+                rule_files = st.session_state.get("release_rule_files", [])
+                with st.spinner("Submitting notebook execution…"):
+                    files_payload = [
+                        ("notebook", (nb_file.name, nb_file.getvalue(), "application/octet-stream")),
+                    ]
+                    for fname, fbytes in rule_files:
+                        files_payload.append(
+                            ("rules", (fname, fbytes, "application/octet-stream"))
+                        )
+                    resp = api_post("/api/notebook/run", files=files_payload)
+                    if resp.ok:
+                        data = resp.json()
+                        st.session_state["release_run_id"] = data["run_id"]
+                        st.session_state["release_run_done"] = False
+                        st.session_state["release_run_output"] = []
+                        st.session_state["release_run_poll_after"] = 0
+                        st.rerun()
+                    else:
+                        st.error(f"Failed to start notebook: {resp.text}")
+            return
+
+        # ── Live terminal output ───────────────────────────────────────────────
+        import time as _time
+
+        st.markdown(
+            f'<div style="background:#0F172A;border-radius:10px;padding:0.75rem 1rem 0.5rem;'
+            f'margin-bottom:0.75rem;display:flex;align-items:center;gap:8px;">'
+            f'<span style="color:#A78BFA;width:18px;height:18px;display:inline-flex;">{ICON_TERMINAL}</span>'
+            f'<span style="color:#E2E8F0;font-family:JetBrains Mono,monospace;font-size:0.88rem;font-weight:600;">Terminal Output</span>'
+            f'<span style="margin-left:auto;font-size:0.75rem;color:#64748B;">run: {run_id[:8]}…</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        # Poll for new output
+        if not run_done:
+            poll_after = st.session_state.get("release_run_poll_after", 0)
+            try:
+                poll_resp = requests.get(
+                    f"{API}/api/notebook/run/{run_id}/poll",
+                    params={"after": poll_after},
+                    headers={"Authorization": f"Bearer {st.session_state.get('token', '')}"},
+                    timeout=10,
+                )
+                if poll_resp.ok:
+                    pd_data = poll_resp.json()
+                    existing = st.session_state.get("release_run_output", [])
+                    existing.extend(pd_data.get("lines", []))
+                    st.session_state["release_run_output"] = existing
+                    st.session_state["release_run_poll_after"] = pd_data.get("next_after", poll_after)
+                    if pd_data.get("done"):
+                        st.session_state["release_run_done"] = True
+                        run_done = True
+                        st.session_state["release_run_exit_code"] = pd_data.get("exit_code")
+            except Exception as _poll_err:
+                st.warning(f"Polling error: {_poll_err}")
+
+        # Render terminal
+        output_lines = st.session_state.get("release_run_output", [])
+        output_text = "".join(output_lines) if output_lines else "Waiting for output…"
+        st.markdown(
+            f'<div style="background:#0F172A;border-radius:0 0 10px 10px;padding:1rem;'
+            f'font-family:JetBrains Mono,monospace;font-size:0.80rem;color:#E2E8F0;'
+            f'white-space:pre-wrap;word-break:break-all;'
+            f'max-height:500px;overflow-y:auto;line-height:1.55;">'
+            f'{output_text.replace("<","&lt;").replace(">","&gt;")}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        if run_done:
+            exit_code = st.session_state.get("release_run_exit_code", 0)
+            if exit_code == 0:
+                st.success("Notebook finished successfully.")
+            else:
+                st.warning(f"Notebook finished with exit code {exit_code}.")
+
+            col_next, col_retry = st.columns([3, 1])
+            with col_next:
+                if st.button("Continue to Configure & Prepare →", type="primary", use_container_width=True):
+                    st.session_state["release_step"] = "configure"
+                    st.rerun()
+            with col_retry:
+                if st.button("Re-run notebook", use_container_width=True):
+                    st.session_state.pop("release_run_id", None)
+                    st.session_state["release_run_done"] = False
+                    st.session_state["release_run_output"] = []
+                    st.session_state["release_run_poll_after"] = 0
+                    st.rerun()
+        else:
+            col_stop, col_refresh = st.columns([1, 1])
+            with col_refresh:
+                if st.button("Refresh output", key="nb_refresh", use_container_width=True):
+                    st.rerun()
+            # Auto-poll every 2 seconds while running
+            _time.sleep(2)
+            st.rerun()
+        return
+
+    # ── Step 4: Configure & Prepare ──────────────────────────────────────────
+    if step == "configure":
+        parse_result = st.session_state.get("parse_result")
+        if not parse_result:
+            st.warning("No parsed rules found. Please go back and upload rules.")
+            if st.button("← Back to Upload Rules"):
+                _back("upload_rules")
+            return
+
+        st.markdown(build_stepper([
+            ("Select Engine", "done"),
+            ("Upload Rules", "done"),
+            ("Run Automation", "done"),
+            ("Configure & Prepare", "active"),
+        ]), unsafe_allow_html=True)
+
+        all_rules = []
+        for fr in parse_result["files"]:
+            all_rules.extend(fr["rules"])
+
+        rule_names = [r["rule_name"] for r in all_rules]
+        selected = st.multiselect("Select rules to include", rule_names, default=rule_names)
+        if not selected:
+            st.warning("Select at least one rule.")
+            return
+
+        st.markdown('<div class="sec">Configure Release</div>', unsafe_allow_html=True)
+        release_type = st.radio("Release Type", ["sprint", "hot_fix"],
+                                format_func=lambda x: "Sprint Release" if x == "sprint" else "Hot Fix",
+                                horizontal=True)
+        description = st.text_area("Description (optional)", placeholder="Brief summary of what changed...")
+
+        col_prep, col_back = st.columns([3, 1])
+        with col_back:
+            if st.button("← Back", key="back_configure", use_container_width=True):
+                st.session_state["release_step"] = "run_notebook"
                 st.rerun()
-            else:
-                st.error(f"Parse failed: {resp.text}")
-                return
+        with col_prep:
+            prep_btn = st.button("Prepare Release", type="primary", use_container_width=True)
 
-    parse_result = st.session_state.get("parse_result")
-    if not parse_result:
+        if prep_btn:
+            with st.spinner("Preparing release..."):
+                rule_files_ref = st.session_state.get("release_uploaded_files_ref", [])
+                if not rule_files_ref:
+                    st.error("Rule files not found in session. Please go back and re-upload.")
+                    return
+                files_to_send = [
+                    ("files", (fname, fbytes, "application/octet-stream"))
+                    for fname, fbytes in rule_files_ref
+                ]
+                resp = api_post(
+                    "/api/releases/prepare",
+                    files=files_to_send,
+                    data={
+                        "release_type": release_type,
+                        "description": description,
+                        "selected_rules": ",".join(selected),
+                    },
+                )
+                if resp.ok:
+                    rel = resp.json()
+                    # Clean up release wizard state
+                    for k in ["release_step", "release_engine_group", "parse_result",
+                              "release_rule_files", "release_uploaded_files_ref",
+                              "release_run_id", "release_run_done", "release_run_output",
+                              "release_run_poll_after", "release_run_exit_code"]:
+                        st.session_state.pop(k, None)
+                    st.session_state._just_prepared = True
+                    st.session_state._prepared_version = rel["version"]
+                    nav_to("release_detail", release_id=rel["id"])
+                else:
+                    body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                    st.error(f"Prepare failed: {body.get('detail', resp.text)}")
         return
-
-    st.markdown(build_stepper([
-        ("Upload & Parse", "done"),
-        ("Review & Configure", "active"),
-        ("Prepare", "upcoming"),
-    ]), unsafe_allow_html=True)
-
-    st.markdown(f'<div class="sec">Parsed Rules \u2014 {parse_result["total_rules"]} found</div>',
-                unsafe_allow_html=True)
-
-    all_rules = []
-    for fr in parse_result["files"]:
-        fmt = fr.get("format", "?")
-        st.markdown(f'**{fr["filename"]}** \u2014 {fr["rules_found"]} rules '
-                    f'<span class="rule-fmt">{fmt}</span>', unsafe_allow_html=True)
-        for e in fr.get("validation_errors", []):
-            st.error(e)
-        for w in fr.get("validation_warnings", []):
-            st.warning(w)
-        all_rules.extend(fr["rules"])
-
-    if not all_rules:
-        st.warning("No valid rules found in the uploaded files.")
-        return
-
-    rule_names = [rule["rule_name"] for rule in all_rules]
-    selected = st.multiselect("Select rules to include", rule_names, default=rule_names)
-    if not selected:
-        st.warning("Select at least one rule.")
-        return
-
-    st.markdown('<div class="sec">Configure Release</div>', unsafe_allow_html=True)
-
-    release_type = st.radio("Release Type", ["sprint", "hot_fix"],
-                            format_func=lambda x: "Sprint Release" if x == "sprint" else "Hot Fix",
-                            horizontal=True)
-    description = st.text_area("Description (optional)", placeholder="Brief summary of what changed...")
-
-    st.markdown("")
-    if st.button("Prepare Release", type="primary", use_container_width=True):
-        with st.spinner("Preparing release..."):
-            files_to_send = [("files", (f.name, f.getvalue(), "application/octet-stream")) for f in uploaded_files]
-            resp = api_post("/api/releases/prepare",
-                            files=files_to_send,
-                            data={"release_type": release_type,
-                                  "description": description,
-                                  "selected_rules": ",".join(selected)})
-            if resp.ok:
-                rel = resp.json()
-                st.session_state.parse_result = None
-                st.session_state._just_prepared = True
-                st.session_state._prepared_version = rel["version"]
-                nav_to("release_detail", release_id=rel["id"])
-            else:
-                body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
-                st.error(f"Prepare failed: {body.get('detail', resp.text)}")
 
 
 # ---------------------------------------------------------------------------
