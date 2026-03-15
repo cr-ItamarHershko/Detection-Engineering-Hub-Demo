@@ -8,7 +8,7 @@ app = FastAPI(title=settings.APP_NAME, version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:8500", "http://localhost:8501"],
+    allow_origins=["http://localhost:3000", "http://localhost:8500", "http://localhost:8501", "http://localhost:8502"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

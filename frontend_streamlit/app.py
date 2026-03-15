@@ -3330,22 +3330,23 @@ def upload_page():
         if not run_id:
             # ── Upload notebook UI ────────────────────────────────────────────
             st.markdown(
-                f'<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;'
+                f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
                 f'padding:0.75rem 1rem;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;">'
-                f'<span style="color:#16A34A;width:18px;height:18px;flex-shrink:0;margin-top:1px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
-                f'<div style="font-size:0.88rem;color:#166534;">'
-                f'<b>Upload your automation notebook (.ipynb)</b><br>'
-                f'This notebook will be executed with your rule files in the same working directory. '
-                f'Reference them in your notebook as relative paths (e.g. <code>rules/my_rule.yar</code>).'
+                f'<span style="color:var(--purple-accent);width:18px;height:18px;flex-shrink:0;margin-top:1px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
+                f'<div style="font-size:0.88rem;color:var(--text-secondary);">'
+                f'<b style="color:var(--purple-accent);">Upload automation notebooks (.ipynb)</b><br>'
+                f'You can upload <b>multiple notebooks</b> — they will run in order. '
+                f'Rule files will be available as relative paths inside <code>rules/</code> (e.g. <code>rules/my_rule.yar</code>).'
                 f'</div></div>',
                 unsafe_allow_html=True,
             )
 
-            nb_file = st.file_uploader(
-                "Automation notebook (.ipynb)",
+            nb_files = st.file_uploader(
+                "Automation notebooks (.ipynb)",
                 type=["ipynb"],
+                accept_multiple_files=True,
                 key="nb_upload",
-                help="Upload the Jupyter notebook that automates your release pipeline",
+                help="Upload one or more Jupyter notebooks to run sequentially",
             )
 
             col_run, col_back, col_skip = st.columns([3, 1, 2])
@@ -3359,18 +3360,27 @@ def upload_page():
                     st.rerun()
             with col_run:
                 run_btn = st.button(
-                    "Run Notebook",
+                    f"Run {'Notebooks' if nb_files and len(nb_files) > 1 else 'Notebook'}",
                     type="primary",
                     use_container_width=True,
-                    disabled=nb_file is None,
+                    disabled=not nb_files,
                     key="run_nb_btn",
                 )
 
-            if run_btn and nb_file:
+            if run_btn and nb_files:
                 rule_files = st.session_state.get("release_rule_files", [])
                 with st.spinner("Submitting notebook execution…"):
+                    # Run notebooks sequentially — chain them as one payload with the first,
+                    # store remaining in session for sequential execution
+                    st.session_state["release_nb_queue"] = [
+                        (f.name, f.getvalue()) for f in nb_files
+                    ]
+                    st.session_state["release_nb_index"] = 0
+                    st.session_state["release_nb_all_outputs"] = []
+
+                    first_nb = nb_files[0]
                     files_payload = [
-                        ("notebook", (nb_file.name, nb_file.getvalue(), "application/octet-stream")),
+                        ("notebook", (first_nb.name, first_nb.getvalue(), "application/octet-stream")),
                     ]
                     for fname, fbytes in rule_files:
                         files_payload.append(
@@ -3391,12 +3401,25 @@ def upload_page():
         # ── Live terminal output ───────────────────────────────────────────────
         import time as _time
 
+        nb_queue = st.session_state.get("release_nb_queue", [])
+        nb_index = st.session_state.get("release_nb_index", 0)
+        nb_total = len(nb_queue)
+        nb_name = nb_queue[nb_index][0] if nb_index < nb_total else "notebook"
+
+        nb_counter = "" if nb_total <= 1 else f'<span style="margin-left:4px;font-size:0.75rem;color:var(--text-muted);">{nb_index+1} / {nb_total}</span>'
+        # ── Terminal header — site palette ────────────────────────────────────
         st.markdown(
-            f'<div style="background:#0F172A;border-radius:10px;padding:0.75rem 1rem 0.5rem;'
-            f'margin-bottom:0.75rem;display:flex;align-items:center;gap:8px;">'
-            f'<span style="color:#A78BFA;width:18px;height:18px;display:inline-flex;">{ICON_TERMINAL}</span>'
-            f'<span style="color:#E2E8F0;font-family:JetBrains Mono,monospace;font-size:0.88rem;font-weight:600;">Terminal Output</span>'
-            f'<span style="margin-left:auto;font-size:0.75rem;color:#64748B;">run: {run_id[:8]}…</span>'
+            f'<div style="background:#FFFFFF;border:1px solid var(--border-default);'
+            f'border-radius:10px 10px 0 0;padding:0.65rem 1rem;'
+            f'display:flex;align-items:center;gap:8px;'
+            f'border-bottom:2px solid var(--purple-border);">'
+            f'<span style="color:var(--purple-accent);width:18px;height:18px;display:inline-flex;">{ICON_TERMINAL}</span>'
+            f'<span style="font-family:JetBrains Mono,monospace;font-size:0.88rem;font-weight:700;color:var(--text-primary);">Terminal Output</span>'
+            f'<span style="background:var(--sprint-bg);color:var(--sprint-accent);border:1px solid var(--sprint-border);'
+            f'border-radius:4px;padding:1px 8px;font-size:0.72rem;font-weight:600;font-family:JetBrains Mono,monospace;margin-left:6px;">'
+            f'{nb_name}</span>'
+            f'{nb_counter}'
+            f'<span style="margin-left:auto;font-size:0.72rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;">run: {run_id[:8]}…</span>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -3424,38 +3447,113 @@ def upload_page():
             except Exception as _poll_err:
                 st.warning(f"Polling error: {_poll_err}")
 
-        # Render terminal
+        # ── Render terminal — light theme with colored line prefixes ──────────
         output_lines = st.session_state.get("release_run_output", [])
-        output_text = "".join(output_lines) if output_lines else "Waiting for output…"
+
+        def _colorize_line(raw: str) -> str:
+            """Wrap special prefixes in colored spans."""
+            import html as _html
+            escaped = _html.escape(raw)
+            if escaped.startswith("[HUB]"):
+                return (f'<span style="color:var(--purple-accent);font-weight:600;">[HUB]</span>'
+                        + f'<span style="color:var(--text-secondary);">{escaped[5:]}</span>')
+            if escaped.startswith("[CELL"):
+                return f'<span style="color:var(--sprint-accent);font-weight:700;">{escaped}</span>'
+            if "[ERROR]" in escaped or "Error" in escaped or "Traceback" in escaped:
+                return f'<span style="color:var(--red-accent);">{escaped}</span>'
+            if escaped.startswith("[HUB] ERROR"):
+                return f'<span style="color:var(--red-accent);font-weight:700;">{escaped}</span>'
+            return f'<span style="color:var(--text-primary);">{escaped}</span>'
+
+        if output_lines:
+            colored_html = "".join(_colorize_line(ln) for ln in output_lines)
+        else:
+            colored_html = '<span style="color:var(--text-dim);">Waiting for output…</span>'
+
         st.markdown(
-            f'<div style="background:#0F172A;border-radius:0 0 10px 10px;padding:1rem;'
-            f'font-family:JetBrains Mono,monospace;font-size:0.80rem;color:#E2E8F0;'
+            f'<div style="background:#FAFAFA;border:1px solid var(--border-default);'
+            f'border-top:none;border-radius:0 0 10px 10px;padding:1rem 1.25rem;'
+            f'font-family:JetBrains Mono,monospace;font-size:0.80rem;'
             f'white-space:pre-wrap;word-break:break-all;'
-            f'max-height:500px;overflow-y:auto;line-height:1.55;">'
-            f'{output_text.replace("<","&lt;").replace(">","&gt;")}'
+            f'max-height:520px;overflow-y:auto;line-height:1.6;">'
+            f'{colored_html}'
             f'</div>',
             unsafe_allow_html=True,
         )
 
         if run_done:
             exit_code = st.session_state.get("release_run_exit_code", 0)
-            if exit_code == 0:
-                st.success("Notebook finished successfully.")
-            else:
-                st.warning(f"Notebook finished with exit code {exit_code}.")
 
-            col_next, col_retry = st.columns([3, 1])
-            with col_next:
-                if st.button("Continue to Configure & Prepare →", type="primary", use_container_width=True):
-                    st.session_state["release_step"] = "configure"
-                    st.rerun()
-            with col_retry:
-                if st.button("Re-run notebook", use_container_width=True):
-                    st.session_state.pop("release_run_id", None)
-                    st.session_state["release_run_done"] = False
-                    st.session_state["release_run_output"] = []
-                    st.session_state["release_run_poll_after"] = 0
-                    st.rerun()
+            # ── Sequential notebook chaining ──────────────────────────────────
+            next_index = nb_index + 1
+            if exit_code == 0 and next_index < nb_total:
+                # Auto-launch the next notebook in the queue
+                rule_files = st.session_state.get("release_rule_files", [])
+                next_name, next_bytes = nb_queue[next_index]
+                files_payload = [
+                    ("notebook", (next_name, next_bytes, "application/octet-stream")),
+                ]
+                for fname, fbytes in rule_files:
+                    files_payload.append(("rules", (fname, fbytes, "application/octet-stream")))
+                with st.spinner(f"Starting notebook {next_index + 1}/{nb_total}: {next_name}…"):
+                    resp2 = api_post("/api/notebook/run", files=files_payload)
+                    if resp2.ok:
+                        # Save current run output into all_outputs list
+                        all_out = st.session_state.get("release_nb_all_outputs", [])
+                        all_out.append({
+                            "name": nb_name,
+                            "output": list(output_lines),
+                            "exit_code": exit_code,
+                        })
+                        st.session_state["release_nb_all_outputs"] = all_out
+                        st.session_state["release_nb_index"] = next_index
+                        st.session_state["release_run_id"] = resp2.json()["run_id"]
+                        st.session_state["release_run_done"] = False
+                        st.session_state["release_run_output"] = []
+                        st.session_state["release_run_poll_after"] = 0
+                        st.rerun()
+                    else:
+                        st.error(f"Failed to start notebook {next_name}: {resp2.text}")
+            else:
+                # All notebooks done (or failed)
+                all_out = st.session_state.get("release_nb_all_outputs", [])
+                if all_out:
+                    # Show summary of all runs
+                    st.markdown(
+                        f'<div style="background:#FFFFFF;border:1px solid var(--border-default);'
+                        f'border-radius:8px;padding:0.75rem 1rem;margin-top:0.75rem;">'
+                        f'<div style="font-weight:600;color:var(--text-primary);margin-bottom:0.5rem;">All notebooks completed</div>'
+                        + "".join(
+                            f'<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--border-subtle);">'
+                            f'<span style="color:{"var(--green-accent)" if r["exit_code"]==0 else "var(--red-accent)"};width:14px;height:14px;display:inline-flex;">{ICON_CHECK if r["exit_code"]==0 else ICON_ALERT}</span>'
+                            f'<span style="font-family:JetBrains Mono,monospace;font-size:0.82rem;color:var(--text-secondary);">{r["name"]}</span>'
+                            f'<span style="margin-left:auto;font-size:0.75rem;color:{"var(--green-accent)" if r["exit_code"]==0 else "var(--red-accent)"};">exit {r["exit_code"]}</span>'
+                            f'</div>'
+                            for r in all_out
+                        )
+                        + f'</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                if exit_code == 0:
+                    st.success(f"{'All notebooks' if nb_total > 1 else 'Notebook'} finished successfully.")
+                else:
+                    st.warning(f"Notebook '{nb_name}' finished with exit code {exit_code}.")
+
+                col_next, col_retry = st.columns([3, 1])
+                with col_next:
+                    if st.button("Continue to Configure & Prepare →", type="primary", use_container_width=True):
+                        st.session_state["release_step"] = "configure"
+                        st.rerun()
+                with col_retry:
+                    if st.button("Re-run notebooks", use_container_width=True):
+                        st.session_state.pop("release_run_id", None)
+                        st.session_state["release_run_done"] = False
+                        st.session_state["release_run_output"] = []
+                        st.session_state["release_run_poll_after"] = 0
+                        st.session_state["release_nb_index"] = 0
+                        st.session_state["release_nb_all_outputs"] = []
+                        st.rerun()
         else:
             col_stop, col_refresh = st.columns([1, 1])
             with col_refresh:
