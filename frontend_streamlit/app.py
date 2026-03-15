@@ -1009,9 +1009,12 @@ section[data-testid="stSidebar"] .stButton:last-of-type > button:hover {
     border-color: var(--border-strong) !important;
 }
 [data-testid="stTextInput"] > div > div > input {
-    background: var(--bg-surface) !important;
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
     border-color: var(--border-default) !important;
     border-radius: 8px !important;
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
     font-family: 'JetBrains Mono', monospace;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -1021,6 +1024,20 @@ section[data-testid="stSidebar"] .stButton:last-of-type > button:hover {
 [data-testid="stTextInput"] > div > div > input:focus {
     border-color: var(--purple-accent) !important;
     box-shadow: 0 0 0 3px rgba(124,58,237,0.08) !important;
+}
+/* Force white background on the baseweb wrapper div that wraps every input */
+[data-testid="stTextInput"] div[data-baseweb="base-input"],
+[data-testid="stTextInput"] div[data-baseweb="input"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+}
+[data-testid="stTextInput"] div[data-baseweb="base-input"] > input,
+[data-testid="stTextInput"] div[data-baseweb="input"] > input,
+[data-testid="stTextInput"] input {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
 }
 
 /* ===== Buttons — Purple primary ===== */
@@ -1879,12 +1896,18 @@ div.stTooltipIcon span,
 
 /* --- TextArea --- */
 [data-testid="stTextArea"] textarea {
-    background: var(--bg-surface) !important;
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
     border-color: var(--border-default) !important;
     border-radius: var(--radius-card) !important;
     color: var(--text-primary) !important;
     -webkit-text-fill-color: var(--text-primary) !important;
     font-family: 'JetBrains Mono', monospace;
+}
+[data-testid="stTextArea"] div[data-baseweb="base-input"],
+[data-testid="stTextArea"] div[data-baseweb="textarea"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
 }
 [data-testid="stTextArea"] textarea:focus {
     border-color: var(--purple-border) !important;
@@ -1905,6 +1928,33 @@ div.stTooltipIcon span,
 .stApp, .main .block-container,
 [data-testid="stAppViewContainer"] > section > div {
     background-color: var(--bg-base) !important;
+}
+
+/* === GLOBAL baseweb input wrapper catch-all ===
+   This is the root cause: Streamlit's baseweb wraps every input
+   in a div[data-baseweb="base-input"] that inherits the dark theme.
+   Force white + dark text on ALL of them universally. */
+div[data-baseweb="base-input"],
+div[data-baseweb="input"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+}
+div[data-baseweb="base-input"] input,
+div[data-baseweb="input"] input,
+div[data-baseweb="base-input"] textarea,
+div[data-baseweb="input"] textarea {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+/* Password fields specifically */
+div[data-baseweb="base-input"] input[type="password"],
+div[data-baseweb="input"] input[type="password"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
 }
 
 /* === MultiSelect container + inner box === */
@@ -2150,16 +2200,35 @@ details summary span {
 
 /* --- Expander --- */
 [data-testid="stExpander"] {
-    background: var(--bg-surface) !important;
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
     border: 1px solid var(--border-default) !important;
     border-radius: 10px !important;
     box-shadow: var(--shadow-card);
 }
+[data-testid="stExpander"] > details {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+}
 [data-testid="stExpander"] summary,
+[data-testid="stExpander"] > details > summary {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: var(--text-primary) !important;
+    font-weight: 600 !important;
+    border-radius: 10px !important;
+}
+[data-testid="stExpander"] summary *,
 [data-testid="stExpander"] summary span,
+[data-testid="stExpander"] summary p,
 [data-testid="stExpander"] [data-testid="stMarkdownContainer"] {
     color: var(--text-primary) !important;
     font-weight: 600 !important;
+    background: transparent !important;
+}
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
 }
 [data-testid="stExpander"] [data-testid="stExpanderDetails"] p,
 [data-testid="stExpander"] [data-testid="stExpanderDetails"] span {
@@ -4677,14 +4746,16 @@ def confluence_page():
                                 "api_token": conf_token.strip(),
                                 "user_email": conf_email.strip(),
                             })
-                            if resp.get("saved"):
+                            result = resp.json()
+                            if result.get("saved"):
                                 st.success("Credentials saved to .env — Confluence is now connected.")
                                 st.session_state["conf_cred_url"] = conf_url.strip()
                                 st.session_state["conf_cred_email"] = conf_email.strip()
                                 st.session_state["conf_cred_token"] = conf_token.strip()
                                 st.rerun()
                             else:
-                                st.error(f"Save failed: {resp}")
+                                detail = result.get("detail", str(result))
+                                st.error(f"Save failed: {detail}")
                         except Exception as e:
                             st.error(f"Error saving credentials: {e}")
 
