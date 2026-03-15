@@ -4281,7 +4281,29 @@ def statistics_page():
             df_con["Last Activity"] = df_con["Last Activity"].apply(
                 lambda x: fmt_date(x) if x else "—"
             )
-        st.dataframe(df_con, use_container_width=True, hide_index=True)
+        # Render as styled HTML table matching site palette
+        rows_html = ""
+        for _, row in df_con.iterrows():
+            rows_html += (
+                f'<tr>'
+                f'<td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;color:#1F2937;font-weight:500;">{row["Contributor"]}</td>'
+                f'<td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;color:#6366F1;font-weight:700;text-align:center;">{row["Releases"]}</td>'
+                f'<td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;color:#6B7280;text-align:center;">{row["Last Activity"]}</td>'
+                f'</tr>'
+            )
+        st.markdown(
+            f'<table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;">'
+            f'<thead>'
+            f'<tr style="background:linear-gradient(135deg,#6366F1,#8B5CF6);">'
+            f'<th style="padding:12px 16px;color:#FFFFFF;text-align:left;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;text-transform:uppercase;">Contributor</th>'
+            f'<th style="padding:12px 16px;color:#FFFFFF;text-align:center;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;text-transform:uppercase;">Releases</th>'
+            f'<th style="padding:12px 16px;color:#FFFFFF;text-align:center;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;text-transform:uppercase;">Last Activity</th>'
+            f'</tr>'
+            f'</thead>'
+            f'<tbody>{rows_html}</tbody>'
+            f'</table>',
+            unsafe_allow_html=True
+        )
     else:
         st.info("No contributor data.")
 
@@ -4542,7 +4564,9 @@ def virustotal_page():
                     )
                     # Bust the jobs cache so the new job appears immediately in My Jobs
                     _ck = f"vt_live_jobs_{stored_key[:8] if stored_key else 'demo'}"
+                    _sk = f"vt_stale_jobs_{stored_key[:8] if stored_key else 'demo'}"
                     st.session_state.pop(_ck, None)
+                    st.session_state.pop(_sk, None)
                 elif data.get("error"):
                     st.error(f"VT error: {data['error']}")
 
@@ -4567,27 +4591,36 @@ def virustotal_page():
         if clear_jobs:
             # Wipe cached live-jobs so the next render re-fetches from VT
             for k in list(st.session_state.keys()):
-                if k.startswith("vt_live_jobs_"):
+                if k.startswith("vt_live_jobs_") or k.startswith("vt_stale_jobs_"):
                     del st.session_state[k]
             st.session_state.pop("vt_next_poll", None)
             st.session_state.pop("vt_job_select", None)
             # No st.rerun() — cache miss drives a fresh fetch this render pass
 
-        # ── Load job list (stale index only — VT list endpoint is cached) ────
-        try:
-            jobs_resp = requests.get(
-                f"{API}/api/virustotal/retrohunt",
-                headers=vt_headers(),
-                timeout=10,
-            )
-            jobs_data = jobs_resp.json()
-        except Exception as e:
-            st.error(f"Failed to load jobs: {e}")
-            return
+        # ── Load job list (stale index — VT list endpoint is notoriously cached) ─
+        # We cache stale_jobs in session_state too so that a newly submitted job
+        # (which we inject immediately) survives across reruns until VT's list
+        # endpoint catches up.
+        _stale_cache_key = f"vt_stale_jobs_{stored_key[:8] if stored_key else 'demo'}"
+        if refresh_manual or _stale_cache_key not in st.session_state:
+            try:
+                jobs_resp = requests.get(
+                    f"{API}/api/virustotal/retrohunt",
+                    headers=vt_headers(),
+                    timeout=10,
+                )
+                jobs_data = jobs_resp.json()
+            except Exception as e:
+                st.error(f"Failed to load jobs: {e}")
+                return
 
-        if jobs_data.get("error"):
-            st.error(f"VirusTotal error: {jobs_data['error']}")
-            return
+            if jobs_data.get("error"):
+                st.error(f"VirusTotal error: {jobs_data['error']}")
+                return
+
+            st.session_state[_stale_cache_key] = jobs_data
+        else:
+            jobs_data = st.session_state[_stale_cache_key]
 
         is_demo = not jobs_data.get("configured", True)
         if is_demo:
@@ -4790,7 +4823,7 @@ def virustotal_page():
             _due = st.session_state.get("vt_next_poll", 0)
             if _now >= _due:
                 st.session_state["vt_next_poll"] = _now + _POLL_INTERVAL
-                # Bust the jobs cache so next render re-fetches live statuses
+                # Bust live-jobs cache (stale list cache keeps its TTL to avoid hammering VT)
                 st.session_state.pop(_cache_key, None)
                 _time.sleep(0.3)
                 st.rerun()
