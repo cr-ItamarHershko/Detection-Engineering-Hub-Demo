@@ -81,6 +81,29 @@ def get_by_status(db: Session, months: int = 12) -> list[dict[str, Any]]:
     return [{"status": str(s.value), "count": c} for s, c in rows]
 
 
+def get_by_engine(db: Session, days: int = 30) -> list[dict[str, Any]]:
+    """Releases grouped by engine name for the given lookback window (default = ~1 sprint)."""
+    from app.models.models import Engine
+    cutoff = datetime.utcnow() - timedelta(days=days)
+    rows = (
+        db.query(Engine.name, func.count(Release.id))
+        .outerjoin(Release, Release.engine_id == Engine.id)
+        .filter(Release.created_at >= cutoff)
+        .group_by(Engine.name)
+        .all()
+    )
+    # Also count releases with no engine assigned
+    no_engine_count = (
+        db.query(func.count(Release.id))
+        .filter(Release.engine_id == None, Release.created_at >= cutoff)  # noqa: E711
+        .scalar()
+    )
+    result = [{"engine": name or "Unknown", "count": c} for name, c in rows]
+    if no_engine_count:
+        result.append({"engine": "Unassigned", "count": no_engine_count})
+    return result
+
+
 def get_contributors(db: Session, months: int = 12, limit: int = 20) -> list[dict[str, Any]]:
     cutoff = datetime.utcnow() - timedelta(days=months * 30)
     releases = db.query(Release).filter(Release.created_at >= cutoff).all()

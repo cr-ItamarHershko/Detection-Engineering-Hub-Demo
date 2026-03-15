@@ -1,4 +1,4 @@
-"""Statistics API — overview, rules over time, by format/type/status, contributors."""
+"""Statistics API — overview, rules over time, by format/type/status/engine, contributors."""
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from app.services.statistics import (
     get_by_format,
     get_by_type,
     get_by_status,
+    get_by_engine,
     get_contributors,
 )
 
@@ -61,6 +62,16 @@ def statistics_by_status(
     current_user: User = Depends(get_current_user),
 ):
     return get_by_status(db, months=months)
+
+
+@router.get("/by-engine")
+def statistics_by_engine(
+    days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Releases per engine. Use days=30 for sprint, days=91 for quarter."""
+    return get_by_engine(db, days=days)
 
 
 @router.get("/contributors")

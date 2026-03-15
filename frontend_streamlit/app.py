@@ -2276,6 +2276,14 @@ button:disabled, input:disabled, textarea:disabled,
 [data-testid="stMetricDelta"] {
     color: var(--text-secondary) !important;
 }
+
+/* ── Pulse animation for live job dot ── */
+@keyframes pulse {
+    0%   { opacity: 1; transform: scale(1); }
+    50%  { opacity: 0.5; transform: scale(1.3); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
 </style>
 
 <script>
@@ -3973,28 +3981,39 @@ def statistics_page():
 
     import pandas as pd
     import plotly.graph_objects as go
-    import plotly.express as px
 
     # ── Site palette ────────────────────────────────────────────────────────
-    C_PURPLE   = "#7C3AED"
-    C_INDIGO   = "#6366F1"
-    C_TEAL     = "#0D9488"
-    C_AMBER    = "#D97706"
-    C_BLUE     = "#2563EB"
-    C_ROSE     = "#E11D48"
-    BG         = "#FFFFFF"
-    GRID       = "rgba(0,0,0,0.06)"
-    FONT_COLOR = "#374151"
-    SEQ_COLORS = [C_PURPLE, C_INDIGO, C_TEAL, C_AMBER, C_BLUE, C_ROSE]
+    C_PURPLE  = "#7C3AED"
+    C_INDIGO  = "#6366F1"
+    C_TEAL    = "#0D9488"
+    C_AMBER   = "#D97706"
+    C_BLUE    = "#2563EB"
+    C_ROSE    = "#E11D48"
+    C_GREEN   = "#16A34A"
+    C_SLATE   = "#475569"
+    BG        = "#FFFFFF"
+    GRID      = "rgba(0,0,0,0.06)"
+    FONT      = "#374151"
+    SEQ       = [C_PURPLE, C_INDIGO, C_TEAL, C_AMBER, C_BLUE, C_ROSE, C_GREEN, C_SLATE]
 
-    def _base_layout(title="", height=280):
+    def _pie_layout(title, height=300):
         return dict(
-            title=dict(text=title, font=dict(size=13, color=FONT_COLOR, family="Inter"), x=0),
+            title=dict(text=title, font=dict(size=13, color=FONT, family="Inter"), x=0.5, xanchor="center"),
             height=height,
-            margin=dict(l=10, r=10, t=36 if title else 16, b=40),
+            margin=dict(l=10, r=10, t=46, b=10),
+            paper_bgcolor=BG,
+            font=dict(family="Inter", color=FONT, size=11),
+            showlegend=True,
+            legend=dict(orientation="v", x=1.02, y=0.5, font=dict(size=10)),
+        )
+
+    def _bar_layout(height=260):
+        return dict(
+            height=height,
+            margin=dict(l=10, r=10, t=16, b=40),
             paper_bgcolor=BG,
             plot_bgcolor=BG,
-            font=dict(family="Inter", color=FONT_COLOR, size=11),
+            font=dict(family="Inter", color=FONT, size=11),
             xaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=10)),
             yaxis=dict(showgrid=True, gridcolor=GRID, zeroline=False, tickfont=dict(size=10)),
             showlegend=False,
@@ -4008,17 +4027,18 @@ def statistics_page():
 
     # Fetch all data
     try:
-        ov   = api_get(f"/api/statistics/overview?months={months}").json()
-        rot  = api_get(f"/api/statistics/rules-over-time?months={months}").json()
-        bfmt = api_get(f"/api/statistics/by-format?months={months}").json()
-        btyp = api_get(f"/api/statistics/by-type?months={months}").json()
-        bsta = api_get(f"/api/statistics/by-status?months={months}").json()
-        cont = api_get(f"/api/statistics/contributors?months={months}").json()
+        ov    = api_get(f"/api/statistics/overview?months={months}").json()
+        bfmt  = api_get(f"/api/statistics/by-format?months={months}").json()
+        btyp  = api_get(f"/api/statistics/by-type?months={months}").json()
+        bsta  = api_get(f"/api/statistics/by-status?months={months}").json()
+        cont  = api_get(f"/api/statistics/contributors?months={months}").json()
+        eng_sprint  = api_get("/api/statistics/by-engine?days=30").json()
+        eng_quarter = api_get("/api/statistics/by-engine?days=91").json()
     except Exception as e:
         st.error(f"Failed to load statistics: {e}")
         return
 
-    # ── KPI cards ────────────────────────────────────────────────────────────
+    # ── KPI cards ─────────────────────────────────────────────────────────
     c1, c2, c3, c4 = st.columns(4)
     kpi_css = ("background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;"
                "padding:1.2rem 1.4rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);")
@@ -4042,25 +4062,52 @@ def statistics_page():
 
     st.markdown("<div style='height:1.5rem'></div>", unsafe_allow_html=True)
 
-    # ── Rules Published Over Time — Area chart ───────────────────────────────
-    st.markdown("#### Rules Published Over Time")
-    if rot:
-        df_rot = pd.DataFrame(rot).rename(columns={"period": "Period", "count": "Rules"})
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(
-            x=df_rot["Period"], y=df_rot["Rules"],
-            mode="lines+markers",
-            fill="tozeroy",
-            line=dict(color=C_PURPLE, width=2.5),
-            fillcolor="rgba(124,58,237,0.12)",
-            marker=dict(color=C_PURPLE, size=7),
-        ))
-        fig.update_layout(**_base_layout(height=280))
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-    else:
-        st.info("No release data in this period.")
+    # ── Releases per Engine — two donut pies ──────────────────────────────
+    pie_col_l, pie_col_r = st.columns(2)
 
-    # ── By Format + By Release Type ──────────────────────────────────────────
+    def _engine_pie(data, title, fallback_label):
+        if not data:
+            return go.Figure().update_layout(**_pie_layout(title))
+        labels = [d["engine"] for d in data]
+        values = [d["count"] for d in data]
+        if all(v == 0 for v in values):
+            # No data yet — show placeholder
+            fig = go.Figure(go.Pie(
+                labels=[fallback_label], values=[1],
+                hole=0.58,
+                marker=dict(colors=["#E5E7EB"], line=dict(color="#FFFFFF", width=2)),
+                textinfo="none",
+            ))
+            fig.add_annotation(text="No data", x=0.5, y=0.5, showarrow=False,
+                               font=dict(size=13, color="#9CA3AF"))
+        else:
+            fig = go.Figure(go.Pie(
+                labels=labels, values=values,
+                hole=0.58,
+                marker=dict(colors=SEQ[:len(labels)],
+                            line=dict(color="#FFFFFF", width=2)),
+                textinfo="label+percent",
+                textfont=dict(size=11),
+                hovertemplate="<b>%{label}</b><br>Releases: %{value}<br>%{percent}<extra></extra>",
+            ))
+            total = sum(values)
+            fig.add_annotation(
+                text=f"<b>{total}</b><br><span style='font-size:10px'>total</span>",
+                x=0.5, y=0.5, showarrow=False,
+                font=dict(size=16, color=FONT, family="Inter"),
+            )
+        fig.update_layout(**_pie_layout(title, height=320))
+        return fig
+
+    with pie_col_l:
+        fig_sprint = _engine_pie(eng_sprint, "Releases by Engine — Current Sprint (30d)", "No Releases")
+        st.plotly_chart(fig_sprint, use_container_width=True, config={"displayModeBar": False})
+
+    with pie_col_r:
+        fig_quarter = _engine_pie(eng_quarter, "Releases by Engine — Last Quarter (91d)", "No Releases")
+        st.plotly_chart(fig_quarter, use_container_width=True, config={"displayModeBar": False})
+
+    # ── By Format + By Release Type ───────────────────────────────────────
     col_fmt, col_typ = st.columns(2)
 
     with col_fmt:
@@ -4069,11 +4116,11 @@ def statistics_page():
             df_fmt = pd.DataFrame(bfmt).rename(columns={"format": "Format", "count": "Rules"})
             fig = go.Figure(go.Bar(
                 x=df_fmt["Format"], y=df_fmt["Rules"],
-                marker_color=SEQ_COLORS[:len(df_fmt)],
+                marker_color=SEQ[:len(df_fmt)],
                 text=df_fmt["Rules"], textposition="outside",
-                textfont=dict(size=12, color=FONT_COLOR),
+                textfont=dict(size=12, color=FONT),
             ))
-            fig.update_layout(**_base_layout(height=250))
+            fig.update_layout(**_bar_layout(250))
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
         else:
             st.info("No data.")
@@ -4086,14 +4133,14 @@ def statistics_page():
                 x=df_typ["Type"], y=df_typ["Releases"],
                 marker_color=[C_INDIGO, C_TEAL, C_BLUE, C_PURPLE][:len(df_typ)],
                 text=df_typ["Releases"], textposition="outside",
-                textfont=dict(size=12, color=FONT_COLOR),
+                textfont=dict(size=12, color=FONT),
             ))
-            fig.update_layout(**_base_layout(height=250))
+            fig.update_layout(**_bar_layout(250))
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
         else:
             st.info("No data.")
 
-    # ── Release Status — Donut ───────────────────────────────────────────────
+    # ── Release Status — Donut + Horizontal bar ───────────────────────────
     st.markdown("#### Release Status Distribution")
     if bsta:
         df_sta = pd.DataFrame(bsta).rename(columns={"status": "Status", "count": "Count"})
@@ -4102,16 +4149,14 @@ def statistics_page():
             fig = go.Figure(go.Pie(
                 labels=df_sta["Status"], values=df_sta["Count"],
                 hole=0.55,
-                marker=dict(colors=SEQ_COLORS[:len(df_sta)],
+                marker=dict(colors=SEQ[:len(df_sta)],
                             line=dict(color="#FFFFFF", width=2)),
                 textinfo="label+percent",
                 textfont=dict(size=11),
             ))
             fig.update_layout(
-                height=260,
-                margin=dict(l=10, r=10, t=10, b=10),
-                paper_bgcolor=BG,
-                font=dict(family="Inter", color=FONT_COLOR),
+                height=260, margin=dict(l=10, r=10, t=10, b=10),
+                paper_bgcolor=BG, font=dict(family="Inter", color=FONT),
                 showlegend=False,
             )
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
@@ -4119,21 +4164,24 @@ def statistics_page():
             fig = go.Figure(go.Bar(
                 x=df_sta["Count"], y=df_sta["Status"],
                 orientation="h",
-                marker_color=SEQ_COLORS[:len(df_sta)],
+                marker_color=SEQ[:len(df_sta)],
                 text=df_sta["Count"], textposition="auto",
                 textfont=dict(size=12, color="#FFFFFF"),
             ))
-            layout = _base_layout(height=260)
-            layout["xaxis"], layout["yaxis"] = layout["yaxis"], layout["xaxis"]
-            layout["xaxis"]["showgrid"] = False
-            layout["yaxis"]["showgrid"] = False
-            layout["margin"] = dict(l=10, r=20, t=10, b=10)
+            layout = dict(
+                height=260, margin=dict(l=10, r=20, t=10, b=10),
+                paper_bgcolor=BG, plot_bgcolor=BG,
+                font=dict(family="Inter", color=FONT, size=11),
+                xaxis=dict(showgrid=False, zeroline=False),
+                yaxis=dict(showgrid=False, zeroline=False),
+                showlegend=False,
+            )
             fig.update_layout(**layout)
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
     else:
         st.info("No data.")
 
-    # ── Top Contributors table ────────────────────────────────────────────────
+    # ── Top Contributors table ─────────────────────────────────────────────
     st.markdown("#### Top Contributors")
     if cont:
         df_con = pd.DataFrame(cont).rename(columns={
@@ -4388,27 +4436,32 @@ def virustotal_page():
 
     # ── Jobs tab ──
     with tab_jobs:
-        refresh_col, _ = st.columns([1, 5])
-        with refresh_col:
-            refresh = st.button("Refresh", key="vt_refresh")
+        # ── Auto-refresh control ──────────────────────────────────────────
+        ctrl_col, info_col = st.columns([2, 4])
+        with ctrl_col:
+            auto_refresh = st.toggle("Live polling", value=True, key="vt_auto_refresh",
+                                     help="Auto-refresh every 8 seconds while a job is running")
+        with info_col:
+            refresh_manual = st.button("Refresh now", key="vt_refresh")
 
-        with st.spinner("Loading jobs..."):
-            try:
-                jobs_data = requests.get(
-                    f"{API}/api/virustotal/retrohunt",
-                    headers=vt_headers(),
-                ).json()
-            except Exception as e:
-                st.error(f"Failed to load jobs: {e}")
-                return
+        # Load jobs
+        try:
+            jobs_data = requests.get(
+                f"{API}/api/virustotal/retrohunt",
+                headers=vt_headers(),
+                timeout=10,
+            ).json()
+        except Exception as e:
+            st.error(f"Failed to load jobs: {e}")
+            return
 
         is_demo = not jobs_data.get("configured", True)
         if is_demo:
-            st.info("Demo mode — showing sample jobs. Enter your VT API key to see real jobs.")
+            st.info("Demo mode — showing sample jobs. Enter your VT API key above for real jobs.")
 
         jobs = jobs_data.get("jobs", [])
         if not jobs:
-            st.markdown("No jobs yet. Submit a YARA rule first.")
+            st.markdown("No jobs yet. Submit a YARA rule in the Submit tab first.")
             return
 
         # Job selector
@@ -4418,25 +4471,72 @@ def virustotal_page():
         }
         selected_label = st.selectbox("Select job", list(job_options.keys()), key="vt_job_select")
         selected_job = job_options[selected_label]
-
         job_id = selected_job.get("id", "")
-        status_color = {"finished": "#16A34A", "running": "#D97706", "queued": "#6366F1"}.get(
-            selected_job.get("status", ""), "#888"
+        job_status = selected_job.get("status", "")
+
+        # ── Live status card ─────────────────────────────────────────────
+        status_color = {
+            "finished": "#16A34A",
+            "running":  "#D97706",
+            "queued":   "#6366F1",
+            "failed":   "#DC2626",
+        }.get(job_status, "#888")
+
+        status_bg = {
+            "finished": "#F0FDF4",
+            "running":  "#FFFBEB",
+            "queued":   "#EEF2FF",
+            "failed":   "#FEF2F2",
+        }.get(job_status, "#F9FAFB")
+
+        # Fetch fresh job details for live match count
+        try:
+            fresh_job = requests.get(
+                f"{API}/api/virustotal/retrohunt/{job_id}",
+                headers=vt_headers(),
+                timeout=10,
+            ).json().get("job", selected_job)
+        except Exception:
+            fresh_job = selected_job
+
+        live_matches = fresh_job.get("num_matches", selected_job.get("num_matches", 0))
+        live_status  = fresh_job.get("status", job_status)
+        live_pct     = fresh_job.get("progress", None)
+
+        # Status banner
+        pct_text = f" — {live_pct:.0f}% scanned" if live_pct is not None and live_status == "running" else ""
+        st.markdown(
+            f'<div style="background:{status_bg};border:1px solid {status_color}33;'
+            f'border-radius:8px;padding:0.75rem 1rem;margin-bottom:1rem;'
+            f'display:flex;align-items:center;gap:0.75rem;">'
+            f'<span style="width:10px;height:10px;border-radius:50%;background:{status_color};'
+            f'{"animation:pulse 1.2s infinite;" if live_status == "running" else ""}flex-shrink:0;"></span>'
+            f'<span style="font-weight:700;color:{status_color};font-size:1rem;">{live_status.upper()}</span>'
+            f'<span style="color:#6B7280;font-size:0.88rem;">{pct_text}</span>'
+            f'<span style="margin-left:auto;font-size:0.82rem;color:#374151;">'
+            f'<b>{live_matches}</b> match{"es" if live_matches != 1 else ""} so far</span>'
+            f'</div>',
+            unsafe_allow_html=True,
         )
-        c1, c2, c3, c4 = st.columns(4)
+
+        # Progress bar for running jobs
+        if live_status == "running" and live_pct is not None:
+            st.progress(min(float(live_pct) / 100, 1.0))
+        elif live_status == "running":
+            st.progress(0.0, text="Scanning in progress…")
+
+        # Metric row
+        c1, c2, c3 = st.columns(3)
         with c1:
-            st.markdown(f'<div style="font-weight:600;color:{status_color};">{selected_job.get("status","?").upper()}</div>', unsafe_allow_html=True)
-            st.caption("Status")
+            st.metric("Total Matches", live_matches)
         with c2:
-            st.metric("Matches", selected_job.get("num_matches", 0))
+            st.metric("Corpus", fresh_job.get("corpus", selected_job.get("corpus", "—")))
         with c3:
-            st.metric("Corpus", selected_job.get("corpus", "—"))
-        with c4:
-            cd = selected_job.get("creation_date")
+            cd = fresh_job.get("creation_date", selected_job.get("creation_date"))
             date_str = datetime.fromtimestamp(cd).strftime("%Y-%m-%d %H:%M") if cd else "—"
             st.metric("Submitted", date_str)
 
-        # Tag filter chips using multiselect
+        # ── Tag filter ───────────────────────────────────────────────────
         st.markdown("#### Filter by Tag")
         tag_options = ["PS", "Executable", "Document", "Script", "Archive", "DLL", "Trojan", "PE", "PDF", "Office", "ELF", "macOS"]
         selected_tags = st.multiselect(
@@ -4447,21 +4547,21 @@ def virustotal_page():
         )
         tags_param = ",".join(selected_tags) if selected_tags else None
 
-        with st.spinner("Loading matches..."):
-            try:
-                url = f"{API}/api/virustotal/retrohunt/{job_id}/matches"
-                params = {}
-                if tags_param:
-                    params["tags"] = tags_param
-                matches_data = requests.get(url, headers=vt_headers(), params=params).json()
-            except Exception as e:
-                st.error(f"Failed to load matches: {e}")
-                return
+        # ── Matches ──────────────────────────────────────────────────────
+        try:
+            url = f"{API}/api/virustotal/retrohunt/{job_id}/matches"
+            params = {"tags": tags_param} if tags_param else {}
+            matches_data = requests.get(url, headers=vt_headers(), params=params, timeout=10).json()
+        except Exception as e:
+            st.error(f"Failed to load matches: {e}")
+            matches_data = {}
 
         matches = matches_data.get("matches", [])
         st.markdown(f"#### Matches ({len(matches)})")
 
-        if not matches:
+        if live_status == "running" and not matches:
+            st.info("Job is still running — matches will appear here as they are found. Page auto-refreshes every 8 seconds.")
+        elif not matches:
             st.info("No matches found for selected filters." if selected_tags else "No matches for this job.")
         else:
             import pandas as pd
@@ -4469,11 +4569,11 @@ def virustotal_page():
             for m in matches:
                 sha = m.get("sha256", "")
                 rows.append({
-                    "File Name": m.get("file_name", "unknown"),
-                    "SHA256": sha[:16] + "…" if len(sha) > 16 else sha,
+                    "File Name":  m.get("file_name", "unknown"),
+                    "SHA256":     sha[:16] + "…" if len(sha) > 16 else sha,
                     "Full SHA256": sha,
-                    "Tags": ", ".join((m.get("tags") or [])[:4]),
-                    "Detection": m.get("detection_ratio", "—"),
+                    "Tags":       ", ".join((m.get("tags") or [])[:4]),
+                    "Detection":  m.get("detection_ratio", "—"),
                     "First Seen": fmt_date(m["first_submission_date"]) if m.get("first_submission_date") else "—",
                 })
             df = pd.DataFrame(rows)
@@ -4482,11 +4582,15 @@ def virustotal_page():
                 use_container_width=True,
                 hide_index=True,
             )
-            # Full SHA copy section
-            with st.expander("Full SHA256 values (click to expand + copy)"):
+            with st.expander("Full SHA256 values"):
                 for m in matches:
-                    sha = m.get("sha256", "")
-                    st.code(sha, language=None)
+                    st.code(m.get("sha256", ""), language=None)
+
+        # ── Auto-refresh for running jobs ─────────────────────────────────
+        if live_status == "running" and auto_refresh:
+            import time
+            time.sleep(8)
+            st.rerun()
 
 
 # ---------------------------------------------------------------------------
