@@ -4,7 +4,7 @@ Authentication API routes.
 Handles login, registration, and user info.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -50,7 +50,7 @@ class UserResponse(BaseModel):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest, db: Session = Depends(get_db)):
+def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     user = authenticate_user(db, req.username, req.password)
     if not user:
         raise HTTPException(
@@ -58,7 +58,18 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             detail="Invalid username or password",
         )
     token = create_access_token(user.id, user.username, user.role.value)
-    log_action(db, "user_login", "user", user.id, user.username, {"method": "password"})
+    # Capture real client IP — check X-Forwarded-For first (proxy/ngrok), fallback to direct
+    forwarded_for = request.headers.get("X-Forwarded-For")
+    client_ip = forwarded_for.split(",")[0].strip() if forwarded_for else (
+        request.client.host if request.client else "unknown"
+    )
+    user_agent = request.headers.get("User-Agent", "")[:120]
+    log_action(db, "user_login", "user", user.id, user.username, {
+        "method": "password",
+        "ip": client_ip,
+        "user_agent": user_agent,
+        "role": user.role.value,
+    })
     db.commit()
     return TokenResponse(access_token=token, username=user.username, role=user.role.value)
 

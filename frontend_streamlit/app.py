@@ -10,7 +10,7 @@ import requests
 import streamlit as st
 from datetime import datetime
 
-API = "http://localhost:8000"
+API = "http://localhost:9000"
 
 # ---------------------------------------------------------------------------
 # Design System CSS — Professional Grey + Purple
@@ -4528,245 +4528,401 @@ def compare_page():
 # ---------------------------------------------------------------------------
 
 def statistics_page():
-    page_header("Statistics", "// detection rule metrics and release analytics")
+    page_header("Statistics", "// release intelligence & detection analytics")
 
-    import pandas as pd
     import plotly.graph_objects as go
 
-    # ── Site palette ────────────────────────────────────────────────────────
-    C_PURPLE  = "#7C3AED"
-    C_INDIGO  = "#6366F1"
-    C_TEAL    = "#0D9488"
-    C_AMBER   = "#D97706"
-    C_BLUE    = "#2563EB"
-    C_ROSE    = "#E11D48"
-    C_GREEN   = "#16A34A"
-    C_SLATE   = "#475569"
-    BG        = "#FFFFFF"
-    GRID      = "rgba(0,0,0,0.06)"
-    FONT      = "#374151"
-    SEQ       = [C_PURPLE, C_INDIGO, C_TEAL, C_AMBER, C_BLUE, C_ROSE, C_GREEN, C_SLATE]
+    # ── Palette & layout helpers ─────────────────────────────────────────────
+    C_PURPLE = "#7C3AED"
+    C_INDIGO = "#6366F1"
+    C_TEAL   = "#0D9488"
+    C_AMBER  = "#D97706"
+    C_BLUE   = "#2563EB"
+    C_ROSE   = "#E11D48"
+    C_GREEN  = "#16A34A"
+    C_SLATE  = "#475569"
+    BG       = "#FFFFFF"
+    GRID     = "rgba(0,0,0,0.06)"
+    FONT     = "#374151"
+    SEQ      = [C_PURPLE, C_INDIGO, C_TEAL, C_AMBER, C_BLUE, C_ROSE, C_GREEN, C_SLATE]
 
-    def _pie_layout(title, height=300):
-        return dict(
-            title=dict(text=title, font=dict(size=13, color=FONT, family="Inter"), x=0.5, xanchor="center"),
-            height=height,
-            margin=dict(l=10, r=10, t=46, b=10),
-            paper_bgcolor=BG,
-            font=dict(family="Inter", color=FONT, size=11),
-            showlegend=True,
-            legend=dict(orientation="v", x=1.02, y=0.5, font=dict(size=10)),
-        )
-
-    def _bar_layout(height=260):
+    def _base_layout(height=260, t=16, b=40, l=10, r=10):
         return dict(
             height=height,
-            margin=dict(l=10, r=10, t=16, b=40),
+            margin=dict(l=l, r=r, t=t, b=b),
             paper_bgcolor=BG,
             plot_bgcolor=BG,
             font=dict(family="Inter", color=FONT, size=11),
-            xaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=10)),
-            yaxis=dict(showgrid=True, gridcolor=GRID, zeroline=False, tickfont=dict(size=10)),
             showlegend=False,
         )
 
-    # Period selector
+    def _no_data_fig(height=200):
+        fig = go.Figure()
+        fig.add_annotation(
+            text="No data for this period",
+            x=0.5, y=0.5, showarrow=False, xref="paper", yref="paper",
+            font=dict(size=13, color="#9CA3AF"),
+        )
+        fig.update_layout(**_base_layout(height=height, t=10, b=10))
+        return fig
+
+    # ── Section label helper ─────────────────────────────────────────────────
+    def _section(title, subtitle=""):
+        sub = f'<span style="font-size:0.78rem;color:#6B7280;font-weight:400;margin-left:0.6rem;">{subtitle}</span>' if subtitle else ""
+        st.markdown(
+            f'<div style="margin:1.6rem 0 0.7rem;padding-bottom:0.4rem;border-bottom:2px solid #E5E7EB;">'
+            f'<span style="font-size:1rem;font-weight:700;color:#1F2937;text-transform:uppercase;letter-spacing:0.06em;">{title}</span>'
+            f'{sub}</div>',
+            unsafe_allow_html=True,
+        )
+
+    # ── Period selector ──────────────────────────────────────────────────────
     col_hdr, col_period = st.columns([3, 1])
     with col_period:
-        months = st.selectbox("Period", [3, 6, 12], index=2,
-                              format_func=lambda m: f"Last {m} months", key="stats_months")
+        months = st.selectbox(
+            "Period", [3, 6, 12], index=2,
+            format_func=lambda m: f"Last {m} months", key="stats_months",
+        )
 
-    # Fetch all data
+    # ── Fetch all data ───────────────────────────────────────────────────────
     try:
         ov    = api_get(f"/api/statistics/overview?months={months}").json()
+        rot   = api_get(f"/api/statistics/rules-over-time?months={months}").json()
         bfmt  = api_get(f"/api/statistics/by-format?months={months}").json()
         btyp  = api_get(f"/api/statistics/by-type?months={months}").json()
         bsta  = api_get(f"/api/statistics/by-status?months={months}").json()
         cont  = api_get(f"/api/statistics/contributors?months={months}").json()
-        eng_sprint  = api_get("/api/statistics/by-engine?days=30").json()
-        eng_quarter = api_get("/api/statistics/by-engine?days=91").json()
+        eng   = api_get("/api/statistics/by-engine?days=91").json()
     except Exception as e:
         st.error(f"Failed to load statistics: {e}")
         return
 
-    # ── KPI cards ─────────────────────────────────────────────────────────
-    c1, c2, c3, c4 = st.columns(4)
-    kpi_css = ("background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;"
-               "padding:1.2rem 1.4rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);")
-    num_css = "font-size:2.2rem;font-weight:800;color:%s;line-height:1;"
-    lbl_css = ("font-size:0.72rem;color:#6B7280;margin-top:0.4rem;font-weight:600;"
+    # Ensure lists (guard against None/error responses)
+    rot   = rot  if isinstance(rot,  list) else []
+    bfmt  = bfmt if isinstance(bfmt, list) else []
+    btyp  = btyp if isinstance(btyp, list) else []
+    bsta  = bsta if isinstance(bsta, list) else []
+    cont  = cont if isinstance(cont, list) else []
+    eng   = eng  if isinstance(eng,  list) else []
+
+    # ── Derived values ───────────────────────────────────────────────────────
+    pending   = sum(d.get("count", 0) for d in bsta if d.get("status", "") != "published")
+    hot_fixes = sum(d.get("count", 0) for d in btyp if d.get("type", "") == "hot_fix")
+
+    # ── ① KPI Summary Strip ─────────────────────────────────────────────────
+    k1, k2, k3, k4, k5 = st.columns(5)
+    num_css = "font-size:2rem;font-weight:800;color:{color};line-height:1;"
+    lbl_css = ("font-size:0.68rem;color:{lbl};margin-top:0.35rem;font-weight:600;"
                "text-transform:uppercase;letter-spacing:0.06em;")
-    for col, value, label, color in [
-        (c1, ov.get("total_rules", 0),        "Total Rules Published", C_PURPLE),
-        (c2, ov.get("total_releases", 0),      "Total Releases",        C_INDIGO),
-        (c3, ov.get("published_releases", 0),  "Published Releases",    C_TEAL),
-        (c4, ov.get("contributors_count", 0),  "Active Contributors",   C_AMBER),
-    ]:
+
+    def _kpi(col, value, label, color, attention=False):
+        bg    = "#FFFBEB" if attention and value > 0 else "#FFFFFF"
+        border = f"2px solid {C_AMBER}" if attention and value > 0 else "1px solid #E5E7EB"
+        lbl_color = "#92400E" if attention and value > 0 else "#6B7280"
         with col:
             st.markdown(
-                f'<div style="{kpi_css}">'
-                f'<div style="{num_css % color}">{value}</div>'
-                f'<div style="{lbl_css}">{label}</div>'
+                f'<div style="background:{bg};border:{border};border-radius:10px;'
+                f'padding:1.1rem 1.3rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);">'
+                f'<div style="{num_css.format(color=color)}">{value}</div>'
+                f'<div style="{lbl_css.format(lbl=lbl_color)}">{label}</div>'
                 f'</div>',
                 unsafe_allow_html=True,
             )
 
-    st.markdown("<div style='height:1.5rem'></div>", unsafe_allow_html=True)
+    _kpi(k1, ov.get("total_releases",   0), "Total Releases",    C_INDIGO)
+    _kpi(k2, ov.get("published_releases", 0), "Published",        C_TEAL)
+    _kpi(k3, pending,                         "Pending Publish",  C_AMBER, attention=True)
+    _kpi(k4, ov.get("total_rules",       0), "Rules Published",  C_PURPLE)
+    _kpi(k5, ov.get("contributors_count", 0), "Contributors",     C_BLUE)
 
-    # ── Releases per Engine — two donut pies ──────────────────────────────
-    pie_col_l, pie_col_r = st.columns(2)
+    # ── ① b  Donut overview strip ────────────────────────────────────────────
+    st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
+    dcol_status, dcol_type, dcol_fmt = st.columns(3)
 
-    def _engine_pie(data, title, fallback_label):
-        if not data:
-            return go.Figure().update_layout(**_pie_layout(title))
-        labels = [d["engine"] for d in data]
-        values = [d["count"] for d in data]
-        if all(v == 0 for v in values):
-            # No data yet — show placeholder
-            fig = go.Figure(go.Pie(
-                labels=[fallback_label], values=[1],
-                hole=0.58,
-                marker=dict(colors=["#E5E7EB"], line=dict(color="#FFFFFF", width=2)),
-                textinfo="none",
-            ))
+    def _donut(fig_col, slices, title):
+        """slices = [(label, value, hex_color), ...]"""
+        labels  = [s[0] for s in slices]
+        values  = [s[1] for s in slices]
+        colors  = [s[2] for s in slices]
+        total   = sum(values)
+        if total == 0:
+            fig = go.Figure()
             fig.add_annotation(text="No data", x=0.5, y=0.5, showarrow=False,
-                               font=dict(size=13, color="#9CA3AF"))
+                               xref="paper", yref="paper",
+                               font=dict(size=12, color="#9CA3AF"))
         else:
             fig = go.Figure(go.Pie(
                 labels=labels, values=values,
-                hole=0.58,
-                marker=dict(colors=SEQ[:len(labels)],
-                            line=dict(color="#FFFFFF", width=2)),
-                textinfo="label+percent",
-                textfont=dict(size=11),
-                hovertemplate="<b>%{label}</b><br>Releases: %{value}<br>%{percent}<extra></extra>",
+                hole=0.62,
+                marker=dict(colors=colors, line=dict(color="#FFFFFF", width=3)),
+                textinfo="none",
+                hovertemplate="<b>%{label}</b><br>%{value} · %{percent}<extra></extra>",
+                direction="clockwise",
+                sort=False,
             ))
-            total = sum(values)
             fig.add_annotation(
-                text=f"<b>{total}</b><br><span style='font-size:10px'>total</span>",
-                x=0.5, y=0.5, showarrow=False,
-                font=dict(size=16, color=FONT, family="Inter"),
+                text=f"<b>{total}</b>",
+                x=0.5, y=0.55, showarrow=False, xref="paper", yref="paper",
+                font=dict(size=20, color=FONT, family="Inter"),
             )
-        fig.update_layout(**_pie_layout(title, height=320))
-        return fig
-
-    with pie_col_l:
-        fig_sprint = _engine_pie(eng_sprint, "Releases by Engine — Current Sprint (30d)", "No Releases")
-        st.plotly_chart(fig_sprint, use_container_width=True, config={"displayModeBar": False})
-
-    with pie_col_r:
-        fig_quarter = _engine_pie(eng_quarter, "Releases by Engine — Last Quarter (91d)", "No Releases")
-        st.plotly_chart(fig_quarter, use_container_width=True, config={"displayModeBar": False})
-
-    # ── By Format + By Release Type ───────────────────────────────────────
-    col_fmt, col_typ = st.columns(2)
-
-    with col_fmt:
-        st.markdown("#### By Rule Format")
-        if bfmt:
-            df_fmt = pd.DataFrame(bfmt).rename(columns={"format": "Format", "count": "Rules"})
-            fig = go.Figure(go.Bar(
-                x=df_fmt["Format"], y=df_fmt["Rules"],
-                marker_color=SEQ[:len(df_fmt)],
-                text=df_fmt["Rules"], textposition="outside",
-                textfont=dict(size=12, color=FONT),
-            ))
-            fig.update_layout(**_bar_layout(250))
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.info("No data.")
-
-    with col_typ:
-        st.markdown("#### By Release Type")
-        if btyp:
-            df_typ = pd.DataFrame(btyp).rename(columns={"type": "Type", "count": "Releases"})
-            fig = go.Figure(go.Bar(
-                x=df_typ["Type"], y=df_typ["Releases"],
-                marker_color=[C_INDIGO, C_TEAL, C_BLUE, C_PURPLE][:len(df_typ)],
-                text=df_typ["Releases"], textposition="outside",
-                textfont=dict(size=12, color=FONT),
-            ))
-            fig.update_layout(**_bar_layout(250))
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.info("No data.")
-
-    # ── Release Status — Donut + Horizontal bar ───────────────────────────
-    st.markdown("#### Release Status Distribution")
-    if bsta:
-        df_sta = pd.DataFrame(bsta).rename(columns={"status": "Status", "count": "Count"})
-        col_donut, col_bar = st.columns([1, 2])
-        with col_donut:
-            fig = go.Figure(go.Pie(
-                labels=df_sta["Status"], values=df_sta["Count"],
-                hole=0.55,
-                marker=dict(colors=SEQ[:len(df_sta)],
-                            line=dict(color="#FFFFFF", width=2)),
-                textinfo="label+percent",
-                textfont=dict(size=11),
-            ))
-            fig.update_layout(
-                height=260, margin=dict(l=10, r=10, t=10, b=10),
-                paper_bgcolor=BG, font=dict(family="Inter", color=FONT),
-                showlegend=False,
+            fig.add_annotation(
+                text="total",
+                x=0.5, y=0.38, showarrow=False, xref="paper", yref="paper",
+                font=dict(size=10, color="#9CA3AF", family="Inter"),
             )
+        fig.update_layout(
+            height=220,
+            margin=dict(l=0, r=0, t=30, b=0),
+            paper_bgcolor=BG,
+            font=dict(family="Inter", color=FONT, size=11),
+            title=dict(text=title, font=dict(size=11, color="#6B7280", family="Inter"),
+                       x=0.5, xanchor="center", y=0.97),
+            showlegend=True,
+            legend=dict(
+                orientation="v", x=1.0, y=0.5,
+                xanchor="left", yanchor="middle",
+                font=dict(size=11), bgcolor="rgba(0,0,0,0)",
+                itemsizing="constant",
+            ),
+        )
+        with fig_col:
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-        with col_bar:
-            fig = go.Figure(go.Bar(
-                x=df_sta["Count"], y=df_sta["Status"],
-                orientation="h",
-                marker_color=SEQ[:len(df_sta)],
-                text=df_sta["Count"], textposition="auto",
-                textfont=dict(size=12, color="#FFFFFF"),
-            ))
-            layout = dict(
-                height=260, margin=dict(l=10, r=20, t=10, b=10),
-                paper_bgcolor=BG, plot_bgcolor=BG,
-                font=dict(family="Inter", color=FONT, size=11),
-                xaxis=dict(showgrid=False, zeroline=False),
-                yaxis=dict(showgrid=False, zeroline=False),
-                showlegend=False,
-            )
-            fig.update_layout(**layout)
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    # Build status slices with semantic colors
+    status_color_map = {
+        "published":      C_TEAL,
+        "pending_publish": C_AMBER,
+        "draft":          C_SLATE,
+        "failed":         C_ROSE,
+    }
+    status_slices = [
+        (d.get("status","").replace("_"," ").title(),
+         d.get("count", 0),
+         status_color_map.get(d.get("status",""), C_INDIGO))
+        for d in sorted(bsta, key=lambda x: x.get("count",0), reverse=True)
+    ]
+    _donut(dcol_status, status_slices, "Release Status")
+
+    # Build type slices
+    type_color_map = {"sprint": C_INDIGO, "hot_fix": C_ROSE, "patch": C_TEAL}
+    type_slices = [
+        (d.get("type","").replace("_"," ").title(),
+         d.get("count", 0),
+         type_color_map.get(d.get("type",""), C_SLATE))
+        for d in sorted(btyp, key=lambda x: x.get("count",0), reverse=True)
+    ]
+    _donut(dcol_type, type_slices, "Release Type")
+
+    # Build format slices
+    fmt_colors = [C_PURPLE, C_INDIGO, C_TEAL, C_AMBER, C_BLUE]
+    fmt_sorted  = sorted(bfmt, key=lambda x: x.get("count", 0), reverse=True)
+    fmt_slices  = [
+        (d.get("format","").upper(), d.get("count", 0), fmt_colors[i % len(fmt_colors)])
+        for i, d in enumerate(fmt_sorted)
+    ]
+    _donut(dcol_fmt, fmt_slices, "Rule Format")
+
+    # ── ② Trend — Rules Published Over Time ─────────────────────────────────
+    _section("Release Trend", f"rules published per month · last {months} months")
+
+    if rot:
+        periods = [d.get("period", "") for d in rot]
+        counts  = [d.get("count",  0)  for d in rot]
+        fig_trend = go.Figure(go.Scatter(
+            x=periods, y=counts,
+            mode="lines+markers",
+            fill="tozeroy",
+            line=dict(color=C_PURPLE, width=2.5),
+            fillcolor="rgba(124,58,237,0.10)",
+            marker=dict(size=7, color=C_PURPLE, line=dict(color="#FFFFFF", width=2)),
+            hovertemplate="<b>%{x}</b><br>Rules: %{y}<extra></extra>",
+        ))
+        fig_trend.update_layout(
+            **_base_layout(height=240, t=10, b=50, l=50, r=20),
+            xaxis=dict(
+                showgrid=False, zeroline=False,
+                tickfont=dict(size=10), tickangle=-30,
+            ),
+            yaxis=dict(
+                showgrid=True, gridcolor=GRID, zeroline=False,
+                tickfont=dict(size=10),
+                title=dict(text="Rules", font=dict(size=11)),
+            ),
+        )
+        st.plotly_chart(fig_trend, use_container_width=True, config={"displayModeBar": False})
     else:
-        st.info("No data.")
+        st.plotly_chart(_no_data_fig(180), use_container_width=True, config={"displayModeBar": False})
 
-    # ── Top Contributors table ─────────────────────────────────────────────
-    st.markdown("#### Top Contributors")
-    if cont:
-        df_con = pd.DataFrame(cont).rename(columns={
-            "created_by": "Contributor", "count": "Releases", "last_activity": "Last Activity"
-        })
-        if "Last Activity" in df_con.columns:
-            df_con["Last Activity"] = df_con["Last Activity"].apply(
-                lambda x: fmt_date(x) if x else "—"
+    # ── ③ Distribution — two-column layout ──────────────────────────────────
+    _section("Composition & Breakdown")
+
+    col_left, col_right = st.columns(2)
+
+    # Left: Sprint vs Hot Fix  +  Release Status
+    with col_left:
+        st.markdown(
+            '<p style="font-size:0.82rem;font-weight:600;color:#374151;margin-bottom:0.3rem;">Release Type</p>',
+            unsafe_allow_html=True,
+        )
+        if btyp:
+            type_map   = {d.get("type", "unknown"): d.get("count", 0) for d in btyp}
+            type_labels = list(type_map.keys())
+            type_vals   = list(type_map.values())
+            type_colors = [
+                C_INDIGO if t == "sprint" else C_TEAL if t == "hot_fix" else C_SLATE
+                for t in type_labels
+            ]
+            pretty_labels = [t.replace("_", " ").title() for t in type_labels]
+            fig_type = go.Figure(go.Bar(
+                x=type_vals, y=pretty_labels,
+                orientation="h",
+                marker_color=type_colors,
+                text=type_vals, textposition="auto",
+                textfont=dict(size=13, color="#FFFFFF", family="Inter"),
+                hovertemplate="<b>%{y}</b>: %{x} releases<extra></extra>",
+            ))
+            fig_type.update_layout(
+                **_base_layout(height=160, t=6, b=10, l=10, r=20),
+                xaxis=dict(showgrid=False, zeroline=False, visible=False),
+                yaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=12)),
             )
-        # Render as styled HTML table matching site palette
+            st.plotly_chart(fig_type, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.plotly_chart(_no_data_fig(120), use_container_width=True, config={"displayModeBar": False})
+
+        st.markdown(
+            '<p style="font-size:0.82rem;font-weight:600;color:#374151;margin-top:0.6rem;margin-bottom:0.3rem;">Release Status</p>',
+            unsafe_allow_html=True,
+        )
+        if bsta:
+            sta_sorted = sorted(bsta, key=lambda d: d.get("count", 0), reverse=True)
+            sta_labels = [d.get("status", "").replace("_", " ").title() for d in sta_sorted]
+            sta_vals   = [d.get("count", 0) for d in sta_sorted]
+            sta_colors = []
+            for d in sta_sorted:
+                s = d.get("status", "")
+                if s == "published":
+                    sta_colors.append(C_TEAL)
+                elif "pending" in s:
+                    sta_colors.append(C_AMBER)
+                elif "draft" in s:
+                    sta_colors.append(C_SLATE)
+                else:
+                    sta_colors.append(C_INDIGO)
+            fig_sta = go.Figure(go.Bar(
+                x=sta_vals, y=sta_labels,
+                orientation="h",
+                marker_color=sta_colors,
+                text=sta_vals, textposition="auto",
+                textfont=dict(size=13, color="#FFFFFF", family="Inter"),
+                hovertemplate="<b>%{y}</b>: %{x}<extra></extra>",
+            ))
+            fig_sta.update_layout(
+                **_base_layout(height=160, t=6, b=10, l=10, r=20),
+                xaxis=dict(showgrid=False, zeroline=False, visible=False),
+                yaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=12)),
+            )
+            st.plotly_chart(fig_sta, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.plotly_chart(_no_data_fig(120), use_container_width=True, config={"displayModeBar": False})
+
+    # Right: Engine Activity  +  Rule Format
+    with col_right:
+        st.markdown(
+            '<p style="font-size:0.82rem;font-weight:600;color:#374151;margin-bottom:0.3rem;">Engine Activity <span style="font-weight:400;color:#9CA3AF;font-size:0.74rem;">(last 91 days)</span></p>',
+            unsafe_allow_html=True,
+        )
+        if eng:
+            eng_sorted  = sorted(eng, key=lambda d: d.get("count", 0), reverse=True)
+            eng_labels  = [d.get("engine", "Unknown") for d in eng_sorted]
+            eng_vals    = [d.get("count",  0)         for d in eng_sorted]
+            # Gradient: most active = deep purple, others = lighter shades
+            n = len(eng_labels)
+            eng_colors  = SEQ[:n]
+            fig_eng = go.Figure(go.Bar(
+                x=eng_vals, y=eng_labels,
+                orientation="h",
+                marker_color=eng_colors,
+                text=eng_vals, textposition="auto",
+                textfont=dict(size=13, color="#FFFFFF", family="Inter"),
+                hovertemplate="<b>%{y}</b>: %{x} releases<extra></extra>",
+            ))
+            fig_eng.update_layout(
+                **_base_layout(height=max(160, 50 + 40 * n), t=6, b=10, l=10, r=20),
+                xaxis=dict(showgrid=False, zeroline=False, visible=False),
+                yaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=12)),
+            )
+            st.plotly_chart(fig_eng, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.plotly_chart(_no_data_fig(120), use_container_width=True, config={"displayModeBar": False})
+
+        st.markdown(
+            '<p style="font-size:0.82rem;font-weight:600;color:#374151;margin-top:0.6rem;margin-bottom:0.3rem;">Rule Format</p>',
+            unsafe_allow_html=True,
+        )
+        if bfmt:
+            fmt_sorted = sorted(bfmt, key=lambda d: d.get("count", 0), reverse=True)
+            fmt_labels = [d.get("format", "Unknown").upper() for d in fmt_sorted]
+            fmt_vals   = [d.get("count",  0)                 for d in fmt_sorted]
+            fig_fmt = go.Figure(go.Bar(
+                x=fmt_labels, y=fmt_vals,
+                marker_color=SEQ[:len(fmt_labels)],
+                text=fmt_vals, textposition="outside",
+                textfont=dict(size=12, color=FONT),
+                hovertemplate="<b>%{x}</b>: %{y} rules<extra></extra>",
+            ))
+            fig_fmt.update_layout(
+                **_base_layout(height=160, t=6, b=30, l=10, r=10),
+                xaxis=dict(showgrid=False, zeroline=False, tickfont=dict(size=11)),
+                yaxis=dict(showgrid=True, gridcolor=GRID, zeroline=False, tickfont=dict(size=10)),
+            )
+            st.plotly_chart(fig_fmt, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.plotly_chart(_no_data_fig(120), use_container_width=True, config={"displayModeBar": False})
+
+    # ── ④ Operational Insights — Top Contributors ────────────────────────────
+    _section("Contributors", f"release activity · last {months} months")
+
+    if cont:
+        # Sort by release count descending
+        cont_sorted = sorted(cont, key=lambda d: d.get("count", 0), reverse=True)
         rows_html = ""
-        for _, row in df_con.iterrows():
+        for rank, row in enumerate(cont_sorted, start=1):
+            name      = row.get("created_by", "—")
+            releases  = row.get("count", 0)
+            last_act  = fmt_date(row["last_activity"]) if row.get("last_activity") else "—"
+            medal     = {1: "🥇", 2: "🥈", 3: "🥉"}.get(rank, f"#{rank}")
+            bar_pct   = min(100, int(releases / max(d.get("count",1) for d in cont_sorted) * 100))
+            bar_html  = (
+                f'<div style="display:flex;align-items:center;gap:8px;">'
+                f'<span style="color:#6366F1;font-weight:700;font-size:1rem;">{releases}</span>'
+                f'<div style="flex:1;background:#F3F4F6;border-radius:4px;height:6px;">'
+                f'<div style="width:{bar_pct}%;background:linear-gradient(90deg,#6366F1,#7C3AED);height:6px;border-radius:4px;"></div>'
+                f'</div></div>'
+            )
             rows_html += (
                 f'<tr>'
-                f'<td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;color:#1F2937;font-weight:500;">{row["Contributor"]}</td>'
-                f'<td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;color:#6366F1;font-weight:700;text-align:center;">{row["Releases"]}</td>'
-                f'<td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;color:#6B7280;text-align:center;">{row["Last Activity"]}</td>'
+                f'<td style="padding:10px 16px;border-bottom:1px solid #F3F4F6;color:#6B7280;font-size:0.9rem;width:40px;">{medal}</td>'
+                f'<td style="padding:10px 16px;border-bottom:1px solid #F3F4F6;color:#1F2937;font-weight:500;">{name}</td>'
+                f'<td style="padding:10px 16px;border-bottom:1px solid #F3F4F6;min-width:180px;">{bar_html}</td>'
+                f'<td style="padding:10px 16px;border-bottom:1px solid #F3F4F6;color:#6B7280;text-align:center;font-size:0.85rem;">{last_act}</td>'
                 f'</tr>'
             )
         st.markdown(
-            f'<table style="width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;">'
-            f'<thead>'
-            f'<tr style="background:linear-gradient(135deg,#6366F1,#8B5CF6);">'
-            f'<th style="padding:12px 16px;color:#FFFFFF;text-align:left;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;text-transform:uppercase;">Contributor</th>'
-            f'<th style="padding:12px 16px;color:#FFFFFF;text-align:center;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;text-transform:uppercase;">Releases</th>'
-            f'<th style="padding:12px 16px;color:#FFFFFF;text-align:center;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;text-transform:uppercase;">Last Activity</th>'
-            f'</tr>'
-            f'</thead>'
+            f'<table style="width:100%;border-collapse:collapse;background:#FFFFFF;'
+            f'border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;">'
+            f'<thead><tr style="background:linear-gradient(135deg,#6366F1,#8B5CF6);">'
+            f'<th style="padding:11px 16px;color:#FFFFFF;text-align:left;font-weight:600;font-size:0.8rem;letter-spacing:0.05em;width:40px;">#</th>'
+            f'<th style="padding:11px 16px;color:#FFFFFF;text-align:left;font-weight:600;font-size:0.8rem;letter-spacing:0.05em;">Contributor</th>'
+            f'<th style="padding:11px 16px;color:#FFFFFF;text-align:left;font-weight:600;font-size:0.8rem;letter-spacing:0.05em;">Releases</th>'
+            f'<th style="padding:11px 16px;color:#FFFFFF;text-align:center;font-weight:600;font-size:0.8rem;letter-spacing:0.05em;">Last Activity</th>'
+            f'</tr></thead>'
             f'<tbody>{rows_html}</tbody>'
             f'</table>',
-            unsafe_allow_html=True
+            unsafe_allow_html=True,
         )
     else:
-        st.info("No contributor data.")
+        st.info("No contributor data for this period.")
 
 
 # ---------------------------------------------------------------------------
@@ -5569,7 +5725,7 @@ def admin_page():
         st.error("Admin access required.")
         return
 
-    tab_engines, tab_repos, tab_settings = st.tabs(["Engines", "Repositories", "Settings"])
+    tab_engines, tab_repos, tab_settings, tab_access = st.tabs(["Engines", "Repositories", "Settings", "Access Log"])
 
     with tab_engines:
         er = api_get("/api/admin/engines")
@@ -5854,6 +6010,98 @@ def admin_page():
             f'<span class="badge badge-published" style="font-size:0.58rem;">FULL ACCESS</span>'
             f'</div>'
             f'</div>', unsafe_allow_html=True)
+
+    with tab_access:
+        st.markdown(
+            '<div class="config-section">'
+            '<div class="config-section-header">'
+            '<div class="config-section-title">'
+            f'<span style="color:var(--purple-accent);width:16px;height:16px;display:inline-flex;">{ICON_SHIELD}</span>'
+            'User Access Log</div>'
+            '<span style="font-size:0.68rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;">real-time · local db</span>'
+            '</div></div>',
+            unsafe_allow_html=True,
+        )
+
+        # Fetch only login events from the audit log
+        ar = api_get("/api/history/audit?limit=200")
+        if not ar.ok:
+            st.error("Could not load access log.")
+        else:
+            all_events = ar.json()
+            login_events = [e for e in all_events if e.get("action") == "user_login"]
+
+            if not login_events:
+                st.markdown(
+                    '<div style="padding:32px 20px;text-align:center;color:var(--text-dim);font-size:0.82rem;">'
+                    'No login events yet — they appear here after first login.</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                # Summary strip
+                unique_users = len({e.get("actor") for e in login_events})
+                unique_ips   = len({e.get("details", {}).get("ip", "") for e in login_events if e.get("details", {}).get("ip")})
+                last_login   = login_events[0]["created_at"][:16].replace("T", " ") if login_events else "—"
+
+                s1, s2, s3 = st.columns(3)
+                for col, val, lbl, clr in [
+                    (s1, len(login_events), "Total Logins",    "var(--indigo-accent)"),
+                    (s2, unique_users,      "Unique Users",    "var(--purple-accent)"),
+                    (s3, unique_ips if unique_ips else "—", "Unique IPs", "var(--teal-accent, #0D9488)"),
+                ]:
+                    with col:
+                        st.markdown(
+                            f'<div style="background:var(--bg-surface);border:1px solid var(--border);border-radius:8px;'
+                            f'padding:0.9rem 1.2rem;margin-bottom:1rem;">'
+                            f'<div style="font-size:1.6rem;font-weight:800;color:{clr};line-height:1;">{val}</div>'
+                            f'<div style="font-size:0.65rem;color:var(--text-dim);margin-top:0.3rem;font-weight:600;'
+                            f'text-transform:uppercase;letter-spacing:0.06em;">{lbl}</div>'
+                            f'</div>',
+                            unsafe_allow_html=True,
+                        )
+
+                # Login event list
+                rows_html = ""
+                for event in login_events:
+                    actor     = event.get("actor", "?")
+                    details   = event.get("details", {})
+                    ip        = details.get("ip", "—")
+                    role      = details.get("role", "")
+                    ts_raw    = event["created_at"]
+                    ts_disp   = ts_raw[:19].replace("T", " ")
+                    ts_rel    = relative_time(ts_raw)
+                    role_badge = (
+                        f'<span style="font-size:0.6rem;font-weight:600;padding:1px 6px;border-radius:3px;'
+                        f'background:{"rgba(124,58,237,0.12)" if role=="admin" else "rgba(99,102,241,0.1)"};'
+                        f'color:{"var(--purple-accent)" if role=="admin" else "var(--indigo-accent)"};'
+                        f'text-transform:uppercase;letter-spacing:0.04em;">{role}</span>'
+                        if role else ""
+                    )
+                    rows_html += (
+                        f'<div style="display:flex;align-items:center;gap:12px;padding:10px 16px;'
+                        f'border-bottom:1px solid var(--border);background:var(--bg-surface);">'
+                        f'<span style="width:28px;height:28px;border-radius:6px;display:inline-flex;align-items:center;'
+                        f'justify-content:center;flex-shrink:0;background:rgba(99,102,241,0.1);color:var(--indigo-accent);">'
+                        f'<span style="width:14px;height:14px;display:inline-flex;">{ICON_CLOCK}</span></span>'
+                        f'<div style="flex:1;min-width:0;">'
+                        f'<div style="font-size:0.82rem;color:var(--text-primary);font-weight:600;">'
+                        f'{actor} {role_badge}</div>'
+                        f'<div style="font-size:0.7rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;margin-top:1px;">'
+                        f'{ip}</div>'
+                        f'</div>'
+                        f'<div style="text-align:right;flex-shrink:0;">'
+                        f'<div style="font-size:0.72rem;color:var(--text-secondary);">{ts_disp}</div>'
+                        f'<div style="font-size:0.65rem;color:var(--text-dim);font-family:JetBrains Mono,monospace;">{ts_rel}</div>'
+                        f'</div>'
+                        f'</div>'
+                    )
+
+                st.markdown(
+                    f'<div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;'
+                    f'background:var(--bg-surface);margin-top:0.5rem;">'
+                    f'{rows_html}</div>',
+                    unsafe_allow_html=True,
+                )
 
 
 # ---------------------------------------------------------------------------
