@@ -3133,6 +3133,284 @@ def _group_engines(engines: list[dict]) -> list[dict]:
     return groups
 
 
+def _render_necroowl_guide():
+    """Full NecroOwl hunting query guide rendered inside the BEP pipeline."""
+    import os
+
+    ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+
+    _ICON_BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+    _ICON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+
+    # ── Header ────────────────────────────────────────────────────────────────
+    st.markdown(
+        f'<div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;">'
+        f'<span style="font-size:1.1rem;font-weight:700;color:var(--text-primary);">How to Create a Hunting Query in NecroOwl</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    if st.button("← Back to Validation", key="guide_back", type="secondary"):
+        st.session_state["bep_show_guide"] = False
+        st.rerun()
+
+    st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
+
+    # ── Introduction ──────────────────────────────────────────────────────────
+    st.markdown(
+        '<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:1.1rem 1.3rem;margin-bottom:1rem;">'
+        '<div style="font-size:0.9rem;font-weight:700;color:var(--text-primary);margin-bottom:0.5rem;">Introduction</div>'
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.6;">'
+        'This guide explains how to create a query in NecroOwl and review the query results in the Observe system.<br><br>'
+        '<b>Note:</b> Before accessing NecroOwl and starting to create queries, it is necessary to create a user account. '
+        'To do this, send a request to the GSOC team lead for approval and user creation. '
+        'Authorization for Observe is also required — request this from the GSOC team in advance.'
+        '</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    # ── Relevant Links ────────────────────────────────────────────────────────
+    st.markdown(
+        '<div style="font-size:0.88rem;font-weight:700;color:var(--text-primary);margin-bottom:0.5rem;">Relevant Links</div>',
+        unsafe_allow_html=True,
+    )
+    lc, mc, rc = st.columns(3)
+    for col, name, url, desc in [
+        (lc, "NecroOwl", "https://necro-owl.cybereason.luminatesec.com/#/dashboard",
+         "GSOC threat hunting platform"),
+        (mc, "Observe — One-Off Hunting",
+         "https://186687102227.observeinc.com/workspace/41049221/worksheet/Necro-Owl-Execution-Results-One-Off-Hunting-41876517",
+         "Execution results worksheet"),
+        (rc, "Official Confluence Guide",
+         "https://cybereason.atlassian.net/wiki/spaces/SR/pages/31897092128/Creating+a+Hunting+Query+in+NecroOwl+and+Reviewing+Results+in+Observe",
+         "Full documentation on Atlassian Confluence"),
+    ]:
+        with col:
+            st.markdown(
+                f'<a href="{url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">'
+                f'<div style="background:#FFFFFF;border:2px solid #E5E7EB;border-radius:10px;'
+                f'padding:0.8rem 1rem;cursor:pointer;transition:border-color .15s;height:100%;" '
+                f'onmouseover="this.style.borderColor=\'#7C3AED\'" onmouseout="this.style.borderColor=\'#E5E7EB\'">'
+                f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.2rem;">'
+                f'<span style="font-weight:700;font-size:0.88rem;color:#7C3AED;">{name}</span>'
+                f'<span style="width:13px;height:13px;color:#9CA3AF;flex-shrink:0;display:inline-flex;">{_ICON_LINK}</span>'
+                f'</div>'
+                f'<div style="font-size:0.75rem;color:#6B7280;">{desc}</div>'
+                f'</div></a>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
+
+    def _sec(num, title):
+        st.markdown(
+            f'<div style="background:rgba(124,58,237,0.07);border-left:3px solid #7C3AED;'
+            f'border-radius:0 8px 8px 0;padding:0.55rem 1rem;margin:1.2rem 0 0.75rem 0;">'
+            f'<span style="font-size:0.95rem;font-weight:700;color:#7C3AED;">{num}</span>'
+            f'<span style="font-size:0.95rem;font-weight:700;color:var(--text-primary);margin-left:0.5rem;">{title}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    def _note(text):
+        st.markdown(
+            f'<div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;'
+            f'padding:0.6rem 0.9rem;font-size:0.82rem;color:#92400E;margin:0.6rem 0;">'
+            f'<b>Note:</b> {text}</div>',
+            unsafe_allow_html=True,
+        )
+
+    def _img(filename, caption=None):
+        path = os.path.join(ASSETS, filename)
+        if os.path.exists(path):
+            st.image(path, caption=caption, use_container_width=True)
+
+    def _code_block(code):
+        st.markdown(
+            f'<div style="background:#1E1E2E;border-radius:8px;padding:0.8rem 1.1rem;'
+            f'font-family:JetBrains Mono,monospace;font-size:0.82rem;color:#CDD6F4;'
+            f'margin:0.5rem 0;white-space:pre-wrap;word-break:break-all;">{code}</div>',
+            unsafe_allow_html=True,
+        )
+
+    # ── Step 1 ────────────────────────────────────────────────────────────────
+    _sec("Step 1 —", "Creating the Rule in the UI and Extracting the Payload")
+
+    st.markdown(
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.7;margin-bottom:0.6rem;">'
+        'For this example, we will create a hunting query that searches for the creation of a user named '
+        '"test" with the password "12345678":<br>'
+        '<code style="background:#F3F4F6;padding:1px 6px;border-radius:4px;">Process name = "net.exe" &amp; Command line = "user test 12345678 /add"</code>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    _img("guide_step1_ui.png", "The hunting query in the Cybereason UI")
+
+    st.markdown(
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.7;margin-top:0.75rem;">'
+        'After creating the query in the UI, follow these steps to extract the payload:'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    for i, step_text in enumerate([
+        'Open DevTools by pressing <b>F12</b>, change the search time range to the last 24 hours and click Search.',
+        'Go to the <b>Network</b> tab.',
+        'Under the Network tab, select <b>Fetch/XHR</b> to view browser requests.',
+        'Find the request that starts with <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">simple?page=0…</code> and click on it.',
+        'A panel opens — click on the <b>Payload</b> tab.',
+        'Click <b>View source</b> to see the original form of the Payload.',
+        'Copy the Payload from the <b>View parsed</b> display.',
+    ], 1):
+        st.markdown(
+            f'<div style="display:flex;gap:10px;margin:0.3rem 0;">'
+            f'<span style="width:22px;height:22px;border-radius:50%;background:rgba(124,58,237,0.1);'
+            f'color:#7C3AED;font-size:0.75rem;font-weight:700;flex-shrink:0;'
+            f'display:inline-flex;align-items:center;justify-content:center;">{i}</span>'
+            f'<span style="font-size:0.83rem;color:var(--text-secondary);line-height:1.55;">{step_text}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
+    _img("guide_step1_devtools.png", "Example between 1-6 instructions")
+    _img("guide_step1_payload.png", "Example of the 7th instruction")
+
+    # ── Step 2 ────────────────────────────────────────────────────────────────
+    _sec("Step 2 —", "Modifying and Adapting the Payload for Execution in NecroOwl")
+
+    st.markdown(
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.7;margin-bottom:0.6rem;">'
+        'Adapt the payload for NecroOwl by replacing hardcoded epoch timestamps with dynamic variables, '
+        'allowing the system to insert the correct times for each daily execution.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    for i, step_text in enumerate([
+        'Search for the time values in the query — they appear as epoch timestamps.',
+        'Replace the <b>upper</b> time value with <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">{{startTime}}</code> and the <b>lower</b> time value with <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">{{endTime}}</code>.',
+        'The query is now ready to be created in NecroOwl.',
+    ], 1):
+        st.markdown(
+            f'<div style="display:flex;gap:10px;margin:0.3rem 0;">'
+            f'<span style="width:22px;height:22px;border-radius:50%;background:rgba(124,58,237,0.1);'
+            f'color:#7C3AED;font-size:0.75rem;font-weight:700;flex-shrink:0;'
+            f'display:inline-flex;align-items:center;justify-content:center;">{i}</span>'
+            f'<span style="font-size:0.83rem;color:var(--text-secondary);line-height:1.55;">{step_text}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
+    # Step 2 images are narrow JSON snippets — center them at ~55% width
+    _, mid, _ = st.columns([1, 3, 1])
+    with mid:
+        _img("guide_step2_before.png", "This fields will be change like the picture below")
+        st.markdown("<div style='height:0.4rem'></div>", unsafe_allow_html=True)
+        _img("guide_step2_after.png", "Change the epoch time to these values")
+
+    # ── Step 3 ────────────────────────────────────────────────────────────────
+    _sec("Step 3 —", "Creating the Query in NecroOwl")
+
+    st.markdown(
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.7;margin-bottom:0.75rem;">'
+        'Fill in the NecroOwl query form with the following fields:'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    fields = [
+        ("Name", 'e.g. <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">test_creating_user_with_pass</code> — prefix with <b>test_</b> for one-time executions'),
+        ("Description", '"This query was created by the security research team for testing"'),
+        ("Research URL", "Link to the source/inspiration for the query"),
+        ("Type", "Set to <b>Hunting</b>"),
+        ("Enable / Testing", "Both ✅"),
+        ("Target OS", "Usually <b>Windows</b>"),
+        ("Actor Attribute / Tool Associate / MITRE fields", "Leave empty"),
+        ("Timeout Seconds", "Leave as <b>600</b>"),
+        ("Query Group", "<b>One_off_hunting</b>"),
+        ("UI URL Path", 'Copy from the browser URL while the query is running in <b>All Data</b> — take the part starting from <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">/#/</code> to the end, excluding the domain.'),
+        ("API URL Path / Method / Rendered Query", "Leave as default"),
+        ("Start time (Query Input)",
+         'Default is one day (86,400 s). For 14 days: <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">86400 × 14 = 1,209,600</code>.<br>'
+         'Expression: <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">{{ now | date: "%s" | minus: 1209600 | times: 1000 }}</code>'),
+        ("End time (Query Input)",
+         'Leave as: <code style="background:#F3F4F6;padding:1px 5px;border-radius:3px;">{{ now | date: "%s" | times: 1000 }}</code>'),
+        ("Query", "Insert the modified payload from Step 2"),
+    ]
+
+    for field, desc in fields:
+        st.markdown(
+            f'<div style="display:flex;gap:10px;padding:0.4rem 0;border-bottom:1px solid #F3F4F6;">'
+            f'<span style="font-size:0.82rem;font-weight:600;color:var(--text-primary);min-width:180px;flex-shrink:0;">{field}</span>'
+            f'<span style="font-size:0.82rem;color:var(--text-secondary);line-height:1.55;">{desc}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    # ── Step 4 ────────────────────────────────────────────────────────────────
+    _sec("Step 4 —", "Executing the Query")
+
+    for i, step_text in enumerate([
+        'Click on the <b>Queries</b> tab on the left side of the NecroOwl page.',
+        'In the search bar, enter the name of the query you created.',
+        'Once the query appears, click the <b>hand icon</b> at the far right of the row.',
+        'Scroll down and click <b>Run Now</b>.',
+        'After clicking Run Now, the <b>GUID</b> of the execution will be displayed.',
+        'Save this GUID — you will use it in Step 5 to filter results.',
+    ], 1):
+        st.markdown(
+            f'<div style="display:flex;gap:10px;margin:0.3rem 0;">'
+            f'<span style="width:22px;height:22px;border-radius:50%;background:rgba(124,58,237,0.1);'
+            f'color:#7C3AED;font-size:0.75rem;font-weight:700;flex-shrink:0;'
+            f'display:inline-flex;align-items:center;justify-content:center;">{i}</span>'
+            f'<span style="font-size:0.83rem;color:var(--text-secondary);line-height:1.55;">{step_text}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
+    _img("guide_step4_queries.png", "Example between 1-3 instructions")
+    _img("guide_step4_runnow.png", "Example of the 4th instruction")
+    _img("guide_step4_guid.png", "Example of the 5th instruction")
+
+    _note("Please allow approximately 10–15 minutes for the results to appear after running the query before proceeding to Step 5.")
+
+    # ── Step 5 ────────────────────────────────────────────────────────────────
+    _sec("Step 5 —", "Checking the Query Results in Observe")
+
+    st.markdown(
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.7;margin-bottom:0.6rem;">'
+        'Open Observe — the page is already set up. Filter the results by the GUID from Step 4 by entering the following at the bottom of the editor:'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    _code_block('filter query_uuid = "&lt;guid_from_previous_step&gt;"')
+    st.markdown(
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.7;margin:0.5rem 0;">Example:</div>',
+        unsafe_allow_html=True,
+    )
+    _code_block('filter query_uuid = "dc606500-a031-40c8-9436-d2befe6997f1"')
+
+    _img("guide_step5_observe.png", "Showing of filter and Run button in the Observe text editor")
+
+    st.markdown(
+        '<div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.7;margin-top:0.5rem;">'
+        'Then click <b>Run</b> at the top left of the page and the results will appear.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    _note("Please make sure to <b>delete the query from NecroOwl</b> once you have finished.")
+
+    st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
+    if st.button("← Back to Validation", key="guide_back_bottom", type="secondary"):
+        st.session_state["bep_show_guide"] = False
+        st.rerun()
+
+
 def upload_page():
     page_header("Prepare New Release", "// upload, parse, configure, prepare")
 
@@ -3196,12 +3474,25 @@ def upload_page():
                     st.rerun()
         return
 
+    # ── BEP engine detection ──────────────────────────────────────────────────
+    def _is_bep(sg) -> bool:
+        if not sg:
+            return False
+        return sg.get("label") == "BEP" or sg.get("formats") == ["sigma"]
+
+    is_bep = _is_bep(sel_group)
+
     # ── Back button helper ────────────────────────────────────────────────────
     def _back(to_step: str):
         st.session_state["release_step"] = to_step
         if to_step == "pick_engine":
             st.session_state.pop("release_engine_group", None)
             st.session_state.pop("parse_result", None)
+        if to_step == "upload_rules":
+            for k in ("release_bep_sigma_passed", "release_bep_fp_result",
+                      "release_bep_git_done", "release_bep_release_done",
+                      "bep_show_guide"):
+                st.session_state.pop(k, None)
         st.rerun()
 
     # ── Step 2: Upload Rules ──────────────────────────────────────────────────
@@ -3300,9 +3591,360 @@ def upload_page():
             return
 
         st.markdown("")
-        if st.button("Continue to Run Automation →", type="primary", use_container_width=True):
-            st.session_state["release_step"] = "run_notebook"
+        next_step = "bep_validation" if is_bep else "run_notebook"
+        next_label = "Continue to BEP Validation →" if is_bep else "Continue to Run Automation →"
+        if st.button(next_label, type="primary", use_container_width=True):
+            st.session_state["release_step"] = next_step
             st.rerun()
+        return
+
+    # ── Step 3 (BEP): Sigma Validation & FP Testing ───────────────────────────
+    if step == "bep_validation":
+        st.markdown(build_stepper([
+            ("Select Engine",       "done"),
+            ("Upload Rules",        "done"),
+            ("BEP Validation",      "active"),
+            ("Run Automation",      "upcoming"),
+            ("Configure & Prepare", "upcoming"),
+        ]), unsafe_allow_html=True)
+
+        # ── NecroOwl Guide Overlay ────────────────────────────────────────────
+        if st.session_state.get("bep_show_guide", False):
+            _render_necroowl_guide()
+            return
+
+        # Engine banner + guide button + top back button
+        col_banner, col_guide_btn, col_back_top = st.columns([4, 2, 1])
+        with col_banner:
+            st.markdown(
+                f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
+                f'padding:0.6rem 1rem;display:flex;align-items:center;gap:8px;">'
+                f'<span style="color:var(--purple-accent);width:18px;height:18px;display:inline-flex;">{ICON_CPU}</span>'
+                f'<span style="color:var(--text-secondary);font-size:0.88rem;">Engine: '
+                f'<b style="color:var(--purple-accent);">{sel_group["label"]}</b> — BEP rule validation pipeline</span>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+        with col_guide_btn:
+            st.markdown("""
+            <style>
+            button[kind="secondary"][data-testid="baseButton-secondary"]:has(+ *) { display:none; }
+            div[data-testid="column"]:nth-child(2) > div > div > div > button {
+                background: rgba(124,58,237,0.07) !important;
+                border: 1.5px solid #7C3AED !important;
+                color: #7C3AED !important;
+                font-weight: 600 !important;
+                font-size: 0.84rem !important;
+                letter-spacing: 0.01em !important;
+            }
+            div[data-testid="column"]:nth-child(2) > div > div > div > button:hover {
+                background: rgba(124,58,237,0.14) !important;
+                border-color: #6D28D9 !important;
+                color: #6D28D9 !important;
+            }
+            </style>
+            """, unsafe_allow_html=True)
+            if st.button("How to NecroOwl ↗", key="bep_guide_btn", use_container_width=True):
+                st.session_state["bep_show_guide"] = not st.session_state.get("bep_show_guide", False)
+                st.rerun()
+        with col_back_top:
+            if st.button("← Back", key="back_bep_top", use_container_width=True):
+                _back("upload_rules")
+
+        st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
+
+        # ── Section 1: Sigma Validation ──────────────────────────────────────
+        st.markdown('<div class="sec">① Sigma Validation</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:0.8rem;line-height:1.6;">'
+            'Before deploying, every Sigma rule must be converted with the Cybereason Sigma library to verify '
+            'it is syntactically correct. Run each command below in your terminal and confirm the output is valid.'
+            '<br><a href="https://cybereason.atlassian.net/wiki/spaces/SR/pages/30876467322/Sigma+to+RulesEngine+Conversion" '
+            'target="_blank" rel="noopener noreferrer" '
+            'style="color:var(--purple-accent);font-size:0.8rem;">Sigma Cybereason documentation ↗</a>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        rule_files = st.session_state.get("release_rule_files", [])
+        sigma_files = [fname for fname, _ in rule_files if fname.lower().endswith((".yml", ".yaml"))]
+
+        if not sigma_files:
+            st.markdown(
+                '<div style="background:var(--amber-bg,#FFFBEB);border:1px solid var(--amber-border,#FCD34D);'
+                'border-radius:8px;padding:0.75rem 1rem;font-size:0.84rem;color:var(--text-secondary);">'
+                '⚠ No Sigma (.yml/.yaml) files found in this upload. '
+                'BEP rules should be Sigma format. You can still proceed.</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            for fname in sigma_files:
+                cmd = f"sigma convert -t cybereason -p cybereason -f rules_engine -o - '{fname}'"
+                st.markdown(
+                    f'<div style="background:#0F172A;border:1px solid #1E293B;border-radius:8px;'
+                    f'padding:0.85rem 1.1rem;margin-bottom:0.5rem;font-family:JetBrains Mono,monospace;">'
+                    f'<div style="font-size:0.65rem;color:#64748B;text-transform:uppercase;letter-spacing:0.08em;'
+                    f'margin-bottom:0.4rem;">{fname}</div>'
+                    f'<div style="font-size:0.8rem;color:#A5F3FC;white-space:pre-wrap;word-break:break-all;">{cmd}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+        st.markdown(
+            '<div style="background:var(--purple-bg);border:1px solid var(--purple-border);'
+            'border-radius:8px;padding:0.65rem 1rem;font-size:0.82rem;color:var(--text-dim);'
+            'font-family:JetBrains Mono,monospace;margin-top:0.25rem;">'
+            '// run the command above · if conversion succeeds the rule is syntactically valid<br>'
+            '// errors will be printed to stderr · warnings are acceptable</div>',
+            unsafe_allow_html=True,
+        )
+
+        # ── Section 2: FP Testing ─────────────────────────────────────────────
+        st.markdown('<div class="sec" style="margin-top:1.5rem;">② False Positive Testing</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:0.9rem;line-height:1.6;">'
+            'Create a NecroOwl query from your rule and run it against customer environments for the last two weeks. '
+            'Review the results in Observe. If the rule generates excessive FPs, tune or do not deploy.'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        ICON_EXTERNAL_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+
+        lc, rc = st.columns(2)
+        for col, tool_name, tool_url, tool_desc, tool_color in [
+            (lc, "NecroOwl", "https://necro-owl.cybereason.luminatesec.com/#/dashboard",
+             "GSOC threat hunting · run your rule as a query across customer environments",
+             "var(--purple-accent)"),
+            (rc, "Observe",
+             "https://186687102227.observeinc.com/workspace/41049221/worksheet/Necro-Owl-Execution-Results-Worksheet-41876517",
+             "Execution results · review FP hits from the last 24h / 2-week window",
+             "var(--indigo-accent)"),
+        ]:
+            with col:
+                st.markdown(
+                    f'<a href="{tool_url}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">'
+                    f'<div style="background:#FFFFFF;border:2px solid var(--border-default);border-radius:12px;'
+                    f'padding:1.1rem 1.2rem;cursor:pointer;transition:border-color .15s,box-shadow .15s;'
+                    f'box-shadow:0 1px 4px rgba(0,0,0,0.06);" '
+                    f'onmouseover="this.style.borderColor=\'#7C3AED\';this.style.boxShadow=\'0 4px 16px rgba(124,58,237,0.15)\'" '
+                    f'onmouseout="this.style.borderColor=\'var(--border-default)\';this.style.boxShadow=\'0 1px 4px rgba(0,0,0,0.06)\'">'
+                    f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;">'
+                    f'<span style="font-weight:700;font-size:1rem;color:{tool_color};">{tool_name}</span>'
+                    f'<span style="width:16px;height:16px;color:var(--text-dim);display:inline-flex;">{ICON_EXTERNAL_LINK}</span>'
+                    f'</div>'
+                    f'<div style="font-size:0.77rem;color:var(--text-secondary);line-height:1.5;">{tool_desc}</div>'
+                    f'</div></a>',
+                    unsafe_allow_html=True,
+                )
+
+        st.markdown(
+            '<div style="background:var(--purple-bg);border:1px solid var(--purple-border);'
+            'border-radius:8px;padding:0.65rem 1rem;font-size:0.82rem;color:var(--text-dim);'
+            'font-family:JetBrains Mono,monospace;margin-top:0.5rem;">'
+            '// run query in NecroOwl · wait for results (runs once/day) · review in Observe<br>'
+            '// if hits > acceptable threshold → tune rule and re-validate</div>',
+            unsafe_allow_html=True,
+        )
+
+        # ── Section 3: Confirmation Gate ─────────────────────────────────────
+        st.markdown('<div class="sec" style="margin-top:1.5rem;">③ Confirm &amp; Proceed</div>', unsafe_allow_html=True)
+
+        st.markdown(
+            '<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;'
+            'padding:1.1rem 1.3rem;margin-bottom:0.75rem;">'
+            '<div style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.6rem;">'
+            'Sigma Validation</div>',
+            unsafe_allow_html=True,
+        )
+        sigma_checked = st.checkbox(
+            "I ran sigma convert and the rule passed validation without errors",
+            key="bep_sigma_chk",
+            value=st.session_state.get("release_bep_sigma_passed", False),
+        )
+        st.session_state["release_bep_sigma_passed"] = sigma_checked
+        st.markdown('</div>', unsafe_allow_html=True)
+
+        # SVG icons — purple outlined, knowledge-base style
+        _ICON_FP_CLEAN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+        _ICON_FP_TUNED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+        _ICON_FP_BLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>'
+
+        fp_opts = [
+            ("no_fps",        "No false positives",    "Rule is clean and ready to proceed",         _ICON_FP_CLEAN),
+            ("fps_tuned",     "False positives tuned", "FPs were found but the rule has been tuned", _ICON_FP_TUNED),
+            ("cannot_deploy", "Excessive FPs",         "Rule cannot be deployed in this state",      _ICON_FP_BLOCK),
+        ]
+
+        current_fp = st.session_state.get("release_bep_fp_result", "no_fps")
+
+        st.markdown(
+            '<div style="font-size:0.82rem;font-weight:600;color:var(--text-primary);'
+            'margin-bottom:0.6rem;">FP Test Result</div>',
+            unsafe_allow_html=True,
+        )
+
+        # Inject CSS to style the radio widget with purple accent
+        st.markdown("""
+        <style>
+        div[data-testid="stRadio"] label {
+            background: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            border-radius: 10px;
+            padding: 0.65rem 1rem;
+            margin-bottom: 0.35rem;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            transition: border-color .15s;
+        }
+        div[data-testid="stRadio"] label:hover {
+            border-color: #7C3AED;
+        }
+        div[data-testid="stRadio"] label[data-checked="true"],
+        div[data-testid="stRadio"] label[aria-checked="true"] {
+            border: 2px solid #7C3AED;
+            background: rgba(124,58,237,0.04);
+        }
+        div[data-testid="stRadio"] [data-testid="stMarkdownContainer"] p {
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 0;
+        }
+        div[data-testid="stRadio"] input[type="radio"] {
+            accent-color: #7C3AED;
+            width: 16px;
+            height: 16px;
+        }
+        </style>
+        """, unsafe_allow_html=True)
+
+        fp_keys   = [o[0] for o in fp_opts]
+        fp_labels = []
+        for fp_key, fp_title, fp_desc, fp_icon in fp_opts:
+            fp_labels.append(f"**{fp_title}** — {fp_desc}")
+
+        fp_radio_val = st.radio(
+            "FP Test Result",
+            options=fp_keys,
+            format_func=lambda k: dict(zip(fp_keys, fp_labels))[k],
+            index=fp_keys.index(current_fp),
+            key="bep_fp_radio_v2",
+            label_visibility="collapsed",
+        )
+        st.session_state["release_bep_fp_result"] = fp_radio_val
+
+        fp_result = st.session_state.get("release_bep_fp_result", "no_fps")
+
+        # ── Section 4: Upload to Git ──────────────────────────────────────────
+        _ICON_GIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M18 9v1a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9"/><line x1="12" y1="12" x2="12" y2="15"/></svg>'
+        _ICON_TAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>'
+        _ICON_EXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+        _GIT_REPO_URL     = "https://github.com/cybereason-labs/Security-Content-PCP/tree/Core/Windows/Expert/Rules"
+        _GIT_RELEASES_URL = "https://github.com/cybereason-labs/Security-Content-PCP/releases/new"
+
+        st.markdown('<div class="sec" style="margin-top:1.5rem;">④ Upload to Git</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:1.1rem 1.3rem;margin-bottom:0.5rem;">'
+            f'<div style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.9rem;line-height:1.55;">'
+            f'After testing, upload the rule to the BEP Git repository. All work must be performed on the <b>Core</b> branch. '
+            f'A PR validation process runs automatically — if it fails you will receive an email. '
+            f'Once checks pass, the PR must be reviewed and approved by the <b>Security Research Manager</b> before merging.'
+            f'</div>'
+            f'<a href="{_GIT_REPO_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">'
+            f'<div style="background:#FFFFFF;border:2px solid #E5E7EB;border-radius:10px;'
+            f'padding:0.9rem 1.1rem;cursor:pointer;transition:border-color .15s,box-shadow .15s;" '
+            f'onmouseover="this.style.borderColor=\'#7C3AED\';this.style.boxShadow=\'0 4px 16px rgba(124,58,237,0.12)\'" '
+            f'onmouseout="this.style.borderColor=\'#E5E7EB\';this.style.boxShadow=\'none\'">'
+            f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.35rem;">'
+            f'<span style="font-weight:700;font-size:0.95rem;color:#7C3AED;">Security-Content-PCP — Core Branch</span>'
+            f'<span style="width:15px;height:15px;color:#9CA3AF;flex-shrink:0;display:inline-flex;">{_ICON_EXT}</span>'
+            f'</div>'
+            f'<div style="font-size:0.77rem;color:#6B7280;line-height:1.4;">'
+            f'<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle;">'
+            f'<span style="width:13px;height:13px;color:#7C3AED;display:inline-flex;">{_ICON_GIT}</span>'
+            f'Core / Windows / Expert / Rules'
+            f'</span>'
+            f'</div>'
+            f'</div></a>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        git_checked = st.checkbox(
+            "I have opened a PR on the Core branch and it passed all validation checks",
+            key="bep_git_chk",
+            value=st.session_state.get("release_bep_git_done", False),
+        )
+        st.session_state["release_bep_git_done"] = git_checked
+
+        # ── Section 5: Create a Release ───────────────────────────────────────
+        st.markdown('<div class="sec" style="margin-top:1.5rem;">⑤ Create a Release</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:1.1rem 1.3rem;margin-bottom:0.5rem;">'
+            f'<div style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.9rem;line-height:1.55;">'
+            f'After the PR has been merged, create a new GitHub Release. '
+            f'Follow the naming convention: <b>Core_&lt;major&gt;.&lt;minor&gt;</b> '
+            f'(e.g. <code style="background:#F3F4F6;padding:1px 6px;border-radius:4px;font-size:0.8rem;">Core_1.3</code>, '
+            f'<code style="background:#F3F4F6;padding:1px 6px;border-radius:4px;font-size:0.8rem;">Core_3.2</code>). '
+            f'All releases must be created from the <b>Core</b> branch.'
+            f'</div>'
+            f'<a href="{_GIT_RELEASES_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">'
+            f'<div style="background:#FFFFFF;border:2px solid #E5E7EB;border-radius:10px;'
+            f'padding:0.9rem 1.1rem;cursor:pointer;transition:border-color .15s,box-shadow .15s;" '
+            f'onmouseover="this.style.borderColor=\'#7C3AED\';this.style.boxShadow=\'0 4px 16px rgba(124,58,237,0.12)\'" '
+            f'onmouseout="this.style.borderColor=\'#E5E7EB\';this.style.boxShadow=\'none\'">'
+            f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.35rem;">'
+            f'<span style="font-weight:700;font-size:0.95rem;color:#7C3AED;">Create GitHub Release</span>'
+            f'<span style="width:15px;height:15px;color:#9CA3AF;flex-shrink:0;display:inline-flex;">{_ICON_EXT}</span>'
+            f'</div>'
+            f'<div style="font-size:0.77rem;color:#6B7280;line-height:1.4;">'
+            f'<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle;">'
+            f'<span style="width:13px;height:13px;color:#7C3AED;display:inline-flex;">{_ICON_TAG}</span>'
+            f'Security-Content-PCP &nbsp;·&nbsp; Core branch &nbsp;·&nbsp; Format: Core_&lt;major&gt;.&lt;minor&gt;'
+            f'</span>'
+            f'</div>'
+            f'</div></a>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        release_checked = st.checkbox(
+            "I have created the GitHub Release following the Core_<major>.<minor> naming convention",
+            key="bep_release_chk",
+            value=st.session_state.get("release_bep_release_done", False),
+        )
+        st.session_state["release_bep_release_done"] = release_checked
+
+        if fp_result == "cannot_deploy":
+            st.markdown(
+                f'<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;'
+                f'padding:0.75rem 1rem;font-size:0.84rem;color:#991B1B;margin-bottom:0.75rem;margin-top:0.25rem;">'
+                f'<b>Cannot deploy:</b> This rule has excessive false positives. '
+                f'Tune the rule before proceeding to release preparation.</div>',
+                unsafe_allow_html=True,
+            )
+
+        git_done     = st.session_state.get("release_bep_git_done", False)
+        release_done = st.session_state.get("release_bep_release_done", False)
+        can_continue = sigma_checked and fp_result in ("no_fps", "fps_tuned") and git_done and release_done
+
+        col_cont, col_back_bep = st.columns([3, 1])
+        with col_cont:
+            if st.button(
+                "Continue to Run Automation →",
+                type="primary",
+                disabled=not can_continue,
+                use_container_width=True,
+                key="bep_continue",
+                help="" if can_continue else "Complete both confirmations above to proceed",
+            ):
+                st.session_state["release_step"] = "run_notebook"
+                st.rerun()
+        with col_back_bep:
+            if st.button("← Back", key="back_bep", use_container_width=True):
+                _back("upload_rules")
         return
 
     # ── Step 3: Run Notebook ──────────────────────────────────────────────────
@@ -3352,7 +3994,7 @@ def upload_page():
             col_run, col_back, col_skip = st.columns([3, 1, 2])
             with col_back:
                 if st.button("← Back", key="back_nb", use_container_width=True):
-                    _back("upload_rules")
+                    _back("bep_validation" if is_bep else "upload_rules")
             with col_skip:
                 if st.button("Skip automation →", key="skip_nb", use_container_width=True,
                              help="Go straight to release configuration without running a notebook"):
@@ -4226,15 +4868,32 @@ def release_detail_page():
 def history_page():
     page_header("Release History", "// archive of all detection rule releases")
 
-    fc1, fc2, fc3, _ = st.columns([1, 1, 1, 1])
+    fc1, fc2, fc3, fc4 = st.columns([1, 1, 1, 1])
     with fc1:
         months = st.selectbox("Time Range", [3, 6, 12], index=1,
-                              format_func=lambda x: f"Last {x} months")
+                              format_func=lambda x: f"Last {x} months",
+                              key="h_months_sel")
     with fc2:
-        h_type = st.selectbox("Type", ["All Types", "Sprint", "Hot Fix"], key="h_type")
+        h_type = st.selectbox("Type", ["All Types", "Sprint", "Hot Fix"], key="h_type_sel")
     with fc3:
         h_status = st.selectbox("Status", ["All Statuses", "Published", "Awaiting Commit", "Draft", "Failed"],
-                                key="h_status")
+                                key="h_status_sel")
+    with fc4:
+        st.markdown("<div style='height:1.6rem'></div>", unsafe_allow_html=True)
+        apply_clicked = st.button("Apply filters", type="primary", use_container_width=True, key="h_apply")
+
+    # Persist applied filter values separately so the page only re-queries on Apply
+    if apply_clicked or "h_applied" not in st.session_state:
+        st.session_state["h_applied"] = {
+            "months": months,
+            "h_type": h_type,
+            "h_status": h_status,
+        }
+
+    applied = st.session_state["h_applied"]
+    months   = applied["months"]
+    h_type   = applied["h_type"]
+    h_status = applied["h_status"]
 
     resp = api_get(f"/api/history/releases?months={months}")
     if not resp.ok:
