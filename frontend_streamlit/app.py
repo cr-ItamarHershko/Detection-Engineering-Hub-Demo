@@ -3741,21 +3741,38 @@ def upload_page():
                 'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">Repository</div>',
                 unsafe_allow_html=True,
             )
+            # Test-mode banner
+            st.markdown(
+                '<div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;'
+                'padding:0.55rem 0.9rem;margin-bottom:0.75rem;display:flex;align-items:center;gap:8px;">'
+                '<span style="color:#2563EB;font-size:0.8rem;">🧪</span>'
+                '<span style="font-size:0.82rem;color:#1E40AF;">'
+                '<b>POC mode:</b> defaulting to your test branch '
+                '<code style="background:#DBEAFE;padding:1px 5px;border-radius:3px;">Detection-Engineering-HUB</code> '
+                'on <code style="background:#DBEAFE;padding:1px 5px;border-radius:3px;">cybereason-labs/itamar-h</code>. '
+                'Change to the real Fileless repo when ready for production.'
+                '</span></div>',
+                unsafe_allow_html=True,
+            )
+
+            _TEST_REPO = "https://github.com/cybereason-labs/itamar-h"
+            _TEST_BRANCH = "Detection-Engineering-HUB"
+
             col_repo, col_branch = st.columns([3, 1])
             with col_repo:
                 gh_repo = st.text_input(
-                    "Fileless GitHub Repo URL",
-                    value=fl_cfg.get("gh_repo", ""),
+                    "GitHub Repo URL",
+                    value=fl_cfg.get("gh_repo", _TEST_REPO),
                     key="fl_gh_repo",
-                    help="The internal Fileless content repo to clone (e.g. https://github.com/org/fileless)",
-                    placeholder="https://github.com/your-org/fileless-repo",
+                    help="Repo to clone and push YARA outputs to. Currently set to your test branch.",
+                    placeholder=_TEST_REPO,
                 )
             with col_branch:
                 gh_branch = st.text_input(
                     "Branch",
-                    value=fl_cfg.get("gh_branch", "main"),
+                    value=fl_cfg.get("gh_branch", _TEST_BRANCH),
                     key="fl_gh_branch",
-                    placeholder="main",
+                    placeholder=_TEST_BRANCH,
                 )
 
             # ── Section 4: Directories ────────────────────────────────────────
