@@ -3630,6 +3630,52 @@ def upload_page():
                         (f.name, f.getvalue()) for f in nb_files_fileless
                     ]
 
+            # ── Hardcoded defaults from adv_fileless_automation.ipynb ─────────
+            _DEFAULTS = {
+                "gh_repo": "https://github.com/cybereason-labs/Security-Content-Fileless",
+                "gh_branch": "Core",
+                "benign_dir": "/tmp/hub_fileless/benign_ps",
+                "content_dir": "/tmp/hub_fileless/github_content/Powershell Content",
+                "clone_dir": "/tmp/hub_fileless",
+                "output_dir": "/tmp/hub_fileless/downloads",
+            }
+
+            # Safety banner — no git push/commit
+            st.markdown(
+                '<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;'
+                'padding:0.55rem 0.9rem;margin-bottom:1rem;display:flex;align-items:center;gap:8px;">'
+                '<span style="color:#16A34A;font-size:0.85rem;">&#x1f6e1;</span>'
+                '<span style="font-size:0.82rem;color:#166534;">'
+                '<b>Safe mode:</b> The automation will <b>clone</b> the repo (read-only) but will '
+                '<b>never push or commit</b> anything to git. You handle git operations manually afterwards.'
+                '</span></div>',
+                unsafe_allow_html=True,
+            )
+
+            # Helper: render a field with a "Reset to default" button
+            def _field_with_reset(label, key, default, cfg_key, field_type="text",
+                                  help_text="", placeholder="", password=False):
+                """Render a text_input with an inline reset-to-default button."""
+                reset_key = f"fl_reset_{key}"
+                current = fl_cfg.get(cfg_key, default)
+                col_f, col_r = st.columns([6, 1])
+                with col_f:
+                    val = st.text_input(
+                        label,
+                        value=current,
+                        type="password" if password else "default",
+                        key=key,
+                        help=help_text,
+                        placeholder=placeholder or default,
+                    )
+                with col_r:
+                    st.markdown('<div style="height:1.75rem"></div>', unsafe_allow_html=True)
+                    if st.button("Reset", key=reset_key, use_container_width=True,
+                                 help=f"Reset to: {default[:50]}{'…' if len(default)>50 else ''}"):
+                        st.session_state[key] = default
+                        st.rerun()
+                return val
+
             # ── Section 2: API Keys ───────────────────────────────────────────
             st.markdown(
                 '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
@@ -3652,7 +3698,7 @@ def upload_page():
                     value=fl_cfg.get("gh_token", ""),
                     type="password",
                     key="fl_gh_token",
-                    help="Used in Phase 1 to clone the Fileless GitHub repo",
+                    help="Used to clone the Fileless GitHub repo (read-only clone, never pushes)",
                     placeholder="ghp_xxxxxxxxxxxx",
                 )
 
@@ -3850,66 +3896,48 @@ def upload_page():
             # ── Section 3: Repository ─────────────────────────────────────────
             st.markdown(
                 '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
-                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">Repository</div>',
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">Repository '
+                '<span style="font-weight:400;font-size:0.75rem;color:var(--text-muted);text-transform:none;">'
+                '(cloned read-only — no push)</span></div>',
                 unsafe_allow_html=True,
             )
-            # Test-mode banner
-            st.markdown(
-                '<div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;'
-                'padding:0.55rem 0.9rem;margin-bottom:0.75rem;display:flex;align-items:center;gap:8px;">'
-                '<span style="color:#2563EB;font-size:0.8rem;">🧪</span>'
-                '<span style="font-size:0.82rem;color:#1E40AF;">'
-                '<b>POC mode:</b> defaulting to your test branch '
-                '<code style="background:#DBEAFE;padding:1px 5px;border-radius:3px;">Detection-Engineering-HUB</code> '
-                'on <code style="background:#DBEAFE;padding:1px 5px;border-radius:3px;">cybereason-labs/itamar-h</code>. '
-                'Change to the real Fileless repo when ready for production.'
-                '</span></div>',
-                unsafe_allow_html=True,
+            gh_repo = _field_with_reset(
+                "GitHub Repo URL", "fl_gh_repo",
+                default=_DEFAULTS["gh_repo"], cfg_key="gh_repo",
+                help_text="Fileless content repo to clone. The automation reads YARA content from here.",
             )
-
-            _TEST_REPO = "https://github.com/cybereason-labs/itamar-h"
-            _TEST_BRANCH = "Detection-Engineering-HUB"
-
-            col_repo, col_branch = st.columns([3, 1])
-            with col_repo:
-                gh_repo = st.text_input(
-                    "GitHub Repo URL",
-                    value=fl_cfg.get("gh_repo", _TEST_REPO),
-                    key="fl_gh_repo",
-                    help="Repo to clone and push YARA outputs to. Currently set to your test branch.",
-                    placeholder=_TEST_REPO,
-                )
-            with col_branch:
-                gh_branch = st.text_input(
-                    "Branch",
-                    value=fl_cfg.get("gh_branch", _TEST_BRANCH),
-                    key="fl_gh_branch",
-                    placeholder=_TEST_BRANCH,
-                )
+            gh_branch = _field_with_reset(
+                "Branch", "fl_gh_branch",
+                default=_DEFAULTS["gh_branch"], cfg_key="gh_branch",
+                help_text="Branch to clone (default: Core).",
+            )
 
             # ── Section 4: Directories ────────────────────────────────────────
             st.markdown(
                 '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
-                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">Directories</div>',
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">Directories '
+                '<span style="font-weight:400;font-size:0.75rem;color:var(--text-muted);text-transform:none;">'
+                '(on the server running the Hub)</span></div>',
                 unsafe_allow_html=True,
             )
-            col_benign, col_content = st.columns(2)
-            with col_benign:
-                benign_dir = st.text_input(
-                    "Benign Samples Directory",
-                    value=fl_cfg.get("benign_dir", ""),
-                    key="fl_benign_dir",
-                    help="Full path to the directory containing benign samples for FP validation (Phases 5–6)",
-                    placeholder="/path/to/benign_samples/",
-                )
-            with col_content:
-                content_dir = st.text_input(
-                    "Cybereason Content Directory",
-                    value=fl_cfg.get("content_dir", ""),
-                    key="fl_content_dir",
-                    help="Full path to the Cybereason content saved directory for deployment (Phase 9)",
-                    placeholder="/path/to/cybereason/content/",
-                )
+            st.markdown(
+                '<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.5rem;">'
+                'These paths are on the <b>server</b> where the backend runs. '
+                'Defaults point to <code>/tmp/hub_fileless/</code> which the automation creates automatically. '
+                'Press <b>Reset</b> to restore the default.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            benign_dir = _field_with_reset(
+                "Benign Samples Directory", "fl_benign_dir",
+                default=_DEFAULTS["benign_dir"], cfg_key="benign_dir",
+                help_text="Clean PowerShell files for FP validation (Phases 5-6). Default: /tmp/hub_fileless/benign_ps",
+            )
+            content_dir = _field_with_reset(
+                "Cybereason Content Directory", "fl_content_dir",
+                default=_DEFAULTS["content_dir"], cfg_key="content_dir",
+                help_text="Path where the cloned Fileless repo's Powershell Content lives (Phase 9 precompile).",
+            )
 
             # ── Section 5: Supplemental files ────────────────────────────────
             st.markdown(
@@ -3963,9 +3991,11 @@ def upload_page():
                 "vt_final_query": _final_vt_query,
                 "gh_token": gh_token,
                 "gh_repo": gh_repo,
-                "gh_branch": gh_branch or "main",
-                "benign_dir": benign_dir,
-                "content_dir": content_dir,
+                "gh_branch": gh_branch or _DEFAULTS["gh_branch"],
+                "benign_dir": benign_dir or _DEFAULTS["benign_dir"],
+                "content_dir": content_dir or _DEFAULTS["content_dir"],
+                "clone_dir": _DEFAULTS["clone_dir"],
+                "output_dir": _DEFAULTS["output_dir"],
                 "ps_functions": ps_functions,
                 "dotnet_zip": st.session_state.get("fileless_config", {}).get("dotnet_zip"),
                 "nb_files": st.session_state.get("fileless_config", {}).get("nb_files", []),
@@ -4627,8 +4657,11 @@ def upload_page():
                         if fl_cfg_run.get("gh_branch"):    env_vars["GITHUB_BRANCH"] = fl_cfg_run["gh_branch"]
                         if fl_cfg_run.get("benign_dir"):   env_vars["BENIGN_SAMPLES_DIR"] = fl_cfg_run["benign_dir"]
                         if fl_cfg_run.get("content_dir"):   env_vars["CYBEREASON_CONTENT_DIR"] = fl_cfg_run["content_dir"]
+                        if fl_cfg_run.get("clone_dir"):     env_vars["CLONE_DIR"] = fl_cfg_run["clone_dir"]
+                        if fl_cfg_run.get("output_dir"):    env_vars["OUTPUT_DIR"] = fl_cfg_run["output_dir"]
                         if fl_cfg_run.get("ps_functions"):  env_vars["PS_FUNCTIONS_LIST"] = fl_cfg_run["ps_functions"]
                         if fl_cfg_run.get("vt_final_query"): env_vars["VT_QUERY"] = fl_cfg_run["vt_final_query"]
+                        env_vars["GIT_PUSH_DISABLED"] = "true"
                         if env_vars:
                             files_payload.append(("env_vars", (None, _json.dumps(env_vars), "application/json")))
                         # Attach .NET Namespaces zip if provided
