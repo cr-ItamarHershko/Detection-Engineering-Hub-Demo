@@ -1,5 +1,5 @@
 # Detection Engineering Hub — All-in-one requirements for local development
-# Installs backend (FastAPI), Streamlit frontend, and all new service dependencies.
+# Installs backend (FastAPI), Streamlit frontend, and all service dependencies.
 #
 # Usage:  pip install -r requirements.txt
 
@@ -13,17 +13,30 @@ pydantic==2.10.4
 pydantic-settings==2.7.1
 python-multipart==0.0.20
 httpx==0.28.1
-plyara==2.2.5
-pyyaml==6.0.2
 python-dateutil==2.9.0
 bcrypt==4.2.1
 python-jose[cryptography]==3.3.0
+
+# --- Rule Parsing & Validation ---
+plyara==2.2.5
+pyyaml==6.0.2
+
+# --- Confluence Integration ---
+markdownify==0.13.1
+
+# --- Notebook Execution (Fileless automation) ---
+papermill==2.6.0
+nbconvert==7.16.4
+nbclient>=0.10.0
+nbformat>=5.10.0
+jupyter-client==8.6.3
+ipykernel==6.29.5
 
 # --- Streamlit Frontend ---
 streamlit>=1.38.0
 requests>=2.31.0
 
-# --- Analytics & Visualisation (Streamlit Statistics page) ---
+# --- Analytics & Visualisation (Statistics page) ---
 plotly>=5.20.0
 pandas>=2.1.0
 

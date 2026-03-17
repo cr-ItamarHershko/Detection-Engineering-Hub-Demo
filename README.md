@@ -1,30 +1,30 @@
 # Detection Engineering Hub
 
-A release management and intelligence platform for detection engineering teams. Upload, version, diff, and publish detection rule packages (JSON, YARA, Sigma) with full audit trails, role-based access control, advanced analytics, rule syntax validation, VirusTotal Retrohunt integration, and Confluence knowledge base connectivity.
+A release management, automation, and intelligence platform for detection engineering teams. Upload, version, diff, and publish detection rule packages (JSON, YARA, Sigma) with full audit trails, role-based access control, advanced analytics, rule syntax validation, VirusTotal Retrohunt integration, Confluence knowledge base connectivity, and automated notebook-driven release pipelines.
 
 ## Architecture
 
 ```
 ┌──────────────────┐     ┌─────────────────────────────────────┐     ┌──────────────┐
-│  Next.js Frontend│────▶│           FastAPI Backend            │────▶│  PostgreSQL  │
-│  (port 3000)     │     │           (port 8000)                │     │  (port 5432) │
+│  Streamlit UI    │────▶│           FastAPI Backend            │────▶│  PostgreSQL   │
+│  (port 9510)     │     │           (port 9000)                │     │  (port 5432)  │
 └──────────────────┘     │                                     │     └──────────────┘
                          │  Services:                          │
 ┌──────────────────┐     │  • Parser (JSON/YARA/Sigma)         │
-│  Streamlit UI    │────▶│  • Diff Engine                      │
-│  (port 9510)     │     │  • Versioning                       │
+│  Next.js Frontend│────▶│  • Diff Engine                      │
+│  (port 3000)     │     │  • Versioning                       │
 └──────────────────┘     │  • YARA/Sigma Validator             │
                          │  • Statistics Aggregator            │
                          │  • VirusTotal Retrohunt             │
                          │  • Confluence Integration           │
+                         │  • Notebook Executor (papermill)    │
+                         │  • Engine Management                │
                          │  • Jira (stub/live)                 │
                          │  • Audit Logger                     │
                          └─────────────────────────────────────┘
 ```
 
-**Two frontend options:**
-- **Next.js** (`frontend/`) — Full React SPA with shadcn/ui, Tailwind, and TypeScript
-- **Streamlit** (`frontend_streamlit/`) — Lightweight Python-based UI with enterprise-grade styling (primary interface)
+**Primary frontend:** Streamlit (`frontend_streamlit/`) — enterprise-grade Python UI with Plotly charts, SVG icons, and full RBAC.
 
 ---
 
@@ -39,11 +39,29 @@ A release management and intelligence platform for detection engineering teams. 
 - **Jira integration** — Creates Jira Epics (SEV-3 only) after confirmed publish (stub mode when unconfigured)
 - **Audit logging** — Every action (prepare, confirm, publish) is recorded with actor, timestamp, and details
 
+### Engine-Specific Release Workflows
+- **Dynamic engine picker** — Step-by-step wizard: Select Engine → Upload Rules → Run Automation → Configure & Prepare
+- **Fileless engine** — Dedicated automation pipeline with:
+  - **Bundled notebook auto-load** — `adv_fileless_automation.ipynb` is selected automatically; option to upload a custom notebook instead
+  - **Pre-flight configuration** — API keys (VT, GitHub), repo URL & branch, local directory paths, .NET Namespaces zip upload, PowerShell function list
+  - **VirusTotal Intelligence Query** — Hardcoded base query with configurable date filter, full override option, and live "Test Query" preview (shows total hits + top 10 files)
+  - **Environment variable injection** — All pre-flight inputs are passed as env vars into the notebook kernel (`VT_API_KEY`, `GITHUB_TOKEN`, `GITHUB_REPO`, `BENIGN_SAMPLES_DIR`, etc.)
+  - **Supplemental zip extraction** — .NET Namespaces folder extracted into the notebook working directory
+- **BEP engine** — Sigma validation pipeline with NecroOwl integration guide
+- **VPP/VFP engines** — Combined card in the engine picker
+
+### Notebook Execution Engine
+- **Papermill-based** — Jupyter notebooks executed server-side via papermill Python API
+- **Per-cell streaming** — Live terminal output in the UI, updated every 3 seconds as cells complete
+- **Multi-notebook support** — Upload and run multiple `.ipynb` files sequentially
+- **2-hour timeout** — Per-cell execution hard limit
+- **Styled terminal** — White background with purple header, color-coded `[CELL]`, `[HUB]`, `[ERROR]` prefixes
+
 ### Intelligence & Analytics
-- **Statistics Dashboard** — Plotly-powered charts showing rules published over time, by format, by release type, status distribution, and top contributors
+- **Statistics Dashboard** — Plotly-powered donut/bar/line charts showing rules published over time, by format, by release type, status distribution, and top contributors (styled in site palette)
 - **Syntax Validator** — Paste any YARA or Sigma rule and receive instant, field-level feedback with strict validation of all required fields, UUID format, MITRE ATT&CK tags, logsource requirements, and more
-- **VirusTotal Retrohunt** — Submit YARA rules for VirusTotal retrohunt jobs, track job status, and view parsed match results (file name, SHA256, tags, detection ratio, date). Supports manual API key entry per session
-- **Knowledge Base** — Confluence integration to search and browse internal procedures, training materials, sensor docs, and runbooks directly from the hub. Credentials configurable via UI
+- **VirusTotal Retrohunt** — Submit YARA rules for VT retrohunt jobs (main or goodware corpus), track live job status with progress bars, view parsed match results. Automatic retry on 429 rate limits
+- **Knowledge Base** — Confluence integration to search and browse internal procedures, training materials, sensor docs, and runbooks. Content rendered as clean Markdown via `markdownify`. Credentials configurable via UI
 
 ### Access Control
 - **Role-based access control** — Six roles: Viewer, Researcher, Manager, Release Manager, TAM, Admin
@@ -56,6 +74,8 @@ A release management and intelligence platform for detection engineering teams. 
 
 The platform **never executes `git commit` or `git push`**. It generates text instructions that the user copies and runs manually. Commit hashes are submitted back to the platform for verification and audit.
 
+Notebook execution runs inside the backend process via papermill's Python API — no `subprocess` calls, no shell commands.
+
 ---
 
 ## Running Locally (Step-by-Step)
@@ -64,11 +84,10 @@ The platform **never executes `git commit` or `git push`**. It generates text in
 
 - **Python 3.11+** (3.12 recommended)
 - **pip**
-- **Node.js 18+** and **npm** (only if using the Next.js frontend)
 - **Docker & Docker Compose v2** (for the full PostgreSQL stack)
 - **Git**
 
-### Option A: Quick Start with the POC Script (SQLite — Recommended for dev)
+### Option A: Quick Start with the POC Script (Recommended for dev)
 
 Launches FastAPI backend + Streamlit frontend using SQLite (no database setup needed).
 
@@ -101,8 +120,8 @@ Once running:
 | Service          | URL                          | Description                          |
 |-----------------|------------------------------|--------------------------------------|
 | **Streamlit UI** | http://localhost:9510        | Primary detection engineering console |
-| **Backend API**  | http://localhost:8000        | FastAPI REST API                      |
-| **API Docs**     | http://localhost:8000/docs   | Interactive Swagger documentation     |
+| **Backend API**  | http://localhost:9000        | FastAPI REST API                      |
+| **API Docs**     | http://localhost:9000/docs   | Interactive Swagger documentation     |
 
 Press `Ctrl+C` to stop both servers.
 
@@ -113,7 +132,7 @@ Press `Ctrl+C` to stop both servers.
 source venv/bin/activate
 cd backend
 python seed.py                    # First time only
-uvicorn app.main:app --port 8000 --reload
+uvicorn app.main:app --port 9000 --reload
 ```
 
 **Terminal 2 — Streamlit Frontend:**
@@ -125,7 +144,7 @@ streamlit run app.py --server.port 9510 --server.headless true
 
 ### Option C: Docker Compose (PostgreSQL — Production-like)
 
-Runs the full stack with PostgreSQL — no local Python/Node install needed.
+Runs the full stack with PostgreSQL — no local Python install needed.
 
 ```bash
 docker compose up --build
@@ -137,26 +156,6 @@ docker compose up --build
 | Backend API  | http://localhost:8000  |
 | Next.js UI   | http://localhost:3000  |
 | PostgreSQL   | localhost:5432         |
-
-### Option D: Next.js Frontend
-
-For the full React-based UI:
-
-**Terminal 1 — Backend:**
-```bash
-source venv/bin/activate
-cd backend
-uvicorn app.main:app --port 8000 --reload
-```
-
-**Terminal 2 — Next.js:**
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Then open http://localhost:3000.
 
 ---
 
@@ -214,8 +213,10 @@ Optional: `tags` (must match `attack.tNNNN` / `attack.taNNNN`), `actions` (each 
 
 1. Enter your VT API v3 key in the **VT API Key** section (stored in session only — never persisted)
 2. Paste a YARA rule in the **Submit Retrohunt** tab
-3. Select corpus and submit — job is tracked in the **My Jobs** tab
-4. Click a completed job to view matches parsed into a clean table: file name, SHA256, tags, detection ratio, date
+3. Select corpus (Main or Goodware) and submit — only that corpus job is launched
+4. Jobs tracked in the **My Jobs** tab with live progress and status
+5. Click a completed job to view matches parsed into a clean table: file name, SHA256, tags, detection ratio, date
+6. Use **Clear list** to reset the job cache
 
 ---
 
@@ -233,6 +234,37 @@ Credentials can also be set directly in `backend/.env`. The UI saves them to `.e
 
 ---
 
+## Fileless Automation Pipeline
+
+The Fileless engine provides a full notebook-driven automation workflow:
+
+1. **Select Fileless** in the engine picker
+2. **Pre-flight configuration** collects all required inputs:
+   - Automation notebook (bundled `adv_fileless_automation.ipynb` auto-selected, or upload custom)
+   - VT API Key and GitHub Token
+   - GitHub repo URL and branch (defaults to test branch in POC mode)
+   - Local paths for benign samples and Cybereason content directories
+   - Optional .NET Namespaces zip file
+   - Optional PowerShell function list (one per line)
+   - VirusTotal Intelligence Search query with configurable date filter and full override
+3. **Run Automation** executes the notebook server-side with all inputs injected as environment variables
+4. **Live terminal** streams output cell-by-cell as they complete
+
+### Environment Variables Injected into Notebook
+
+| Variable | Source |
+|----------|--------|
+| `VT_API_KEY` | VirusTotal API Key field |
+| `GITHUB_TOKEN` | GitHub Token field |
+| `GITHUB_REPO` | Repository URL field |
+| `GITHUB_BRANCH` | Branch field |
+| `BENIGN_SAMPLES_DIR` | Benign Samples Directory field |
+| `CYBEREASON_CONTENT_DIR` | Cybereason Content Directory field |
+| `PS_FUNCTIONS_LIST` | PowerShell Functions textarea |
+| `VT_QUERY` | Built or overridden VT Intelligence query |
+
+---
+
 ## Project Structure
 
 ```
@@ -245,51 +277,49 @@ Credentials can also be set directly in `backend/.env`. The UI saves them to `.e
 │   │   │   ├── compare.py        # Release-to-release diff
 │   │   │   ├── history.py        # Release history
 │   │   │   ├── admin.py          # Admin operations
-│   │   │   ├── statistics.py     # Analytics API (NEW)
-│   │   │   ├── confluence.py     # Confluence search/pages/credentials (NEW)
-│   │   │   ├── validation.py     # YARA/Sigma syntax validation (NEW)
-│   │   │   ├── virustotal.py     # Retrohunt submission and results (NEW)
+│   │   │   ├── engines.py        # Public engine listing
+│   │   │   ├── notebook.py       # Notebook execution API (papermill)
+│   │   │   ├── statistics.py     # Analytics API
+│   │   │   ├── confluence.py     # Confluence search/pages/credentials
+│   │   │   ├── validation.py     # YARA/Sigma syntax validation
+│   │   │   ├── virustotal.py     # Retrohunt submission and results
 │   │   │   └── health.py
 │   │   ├── core/
 │   │   │   ├── auth.py           # JWT deps (get_current_user, require_role)
 │   │   │   ├── config.py         # Settings (incl. Confluence, VT, Jira)
 │   │   │   └── database.py
 │   │   ├── models/models.py      # ORM models incl. TAM UserRole
-│   │   ├── schemas/schemas.py    # Pydantic schemas incl. ReleaseOutTAM
+│   │   ├── schemas/schemas.py    # Pydantic schemas incl. EngineOut
 │   │   └── services/
 │   │       ├── ai_summary.py
 │   │       ├── audit.py
 │   │       ├── auth.py
 │   │       ├── commit.py
-│   │       ├── confluence.py     # Confluence REST API client (NEW)
+│   │       ├── confluence.py     # Confluence REST API + markdownify
 │   │       ├── diff.py
 │   │       ├── jira.py
 │   │       ├── parser.py
-│   │       ├── rule_validator.py # Strict YARA + Sigma validator (NEW)
-│   │       ├── statistics.py     # Analytics data aggregation (NEW)
+│   │       ├── rule_validator.py # Strict YARA + Sigma validator
+│   │       ├── statistics.py     # Analytics data aggregation
 │   │       ├── verification.py
 │   │       ├── version.py
-│   │       └── virustotal.py     # VT API v3 retrohunt client (NEW)
+│   │       └── virustotal.py     # VT API v3 retrohunt client
 │   ├── alembic/                  # DB migrations (incl. TAM role)
 │   ├── tests/
-│   ├── seed.py                   # Demo data + TAM user
+│   ├── seed.py                   # Demo data + all user roles
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   └── .env.example
-├── frontend/                     # Next.js 14 + TypeScript + Tailwind
-│   └── src/app/
-│       ├── statistics/           # Statistics page (NEW)
-│       ├── confluence/           # Knowledge Base page (NEW)
-│       ├── validation/           # Syntax validation page (NEW)
-│       └── virustotal/           # VT Retrohunt page with API key input (NEW)
 ├── frontend_streamlit/
-│   └── app.py                    # All features, Plotly charts, SVG icons, TAM RBAC
+│   └── app.py                    # Full UI: all features, Plotly, SVG icons, TAM RBAC
+├── frontend/                     # Next.js 14 + TypeScript + Tailwind (secondary)
+├── adv_fileless_automation.ipynb  # Bundled Fileless automation notebook
 ├── demo/
 │   ├── sample_rules.json
 │   └── sample_rules.yar
-├── requirements.txt              # Root-level: backend + Streamlit + Plotly + tests
+├── requirements.txt              # Root-level: all deps for local dev
 ├── docker-compose.yml
-├── run-poc.sh
+├── run-poc.sh                    # One-command local launcher
 └── .gitignore
 ```
 
@@ -325,7 +355,11 @@ Credentials can also be set directly in `backend/.env`. The UI saves them to `.e
 | `GET`  | `/api/virustotal/retrohunt` | ✓ | List retrohunt jobs |
 | `GET`  | `/api/virustotal/retrohunt/{id}` | ✓ | Get job status |
 | `GET`  | `/api/virustotal/retrohunt/{id}/matches` | ✓ | Get job matches |
-| `GET`  | `/api/admin/engines` | Admin | List/manage detection engines |
+| `GET`  | `/api/engines` | ✓ | List detection engines (all users) |
+| `POST` | `/api/notebook/run` | ✓ | Start notebook execution |
+| `GET`  | `/api/notebook/run/{id}/poll` | ✓ | Poll notebook output (streaming) |
+| `GET`  | `/api/notebook/run/{id}/status` | ✓ | Quick status check for a run |
+| `GET`  | `/api/admin/engines` | Admin | Manage detection engines |
 | `GET`  | `/health` | — | Health check |
 
 ---
@@ -359,10 +393,10 @@ GIT_VERIFY_ENABLED=false
 
 ## Release Workflow
 
-1. **Upload** — Researcher uploads detection rule files (JSON/YARA/Sigma)
-2. **Parse & Diff** — Platform extracts rules, computes diff against latest release
-3. **Review** — Researcher reviews changes, AI summary, and proposed version
-4. **Prepare** — Release is created in `pending_publish` state with suggested commit message
+1. **Select Engine** — Choose which detection engine (Fileless, BEP, VPP/VFP, etc.)
+2. **Upload Rules** — Upload detection rule files (JSON/YARA/Sigma). Fileless engine also collects pre-flight config
+3. **Run Automation** — Execute automation notebooks with live terminal output (or skip)
+4. **Configure & Prepare** — Review changes, set release type, and prepare the release
 5. **Manual Commit** — User runs the generated git commands in their terminal
 6. **Confirm** — User pastes the commit hash back into the platform
 7. **Verify** — Platform validates hash format (and optionally checks git provider)
