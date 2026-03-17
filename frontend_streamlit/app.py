@@ -1083,6 +1083,24 @@ input[type="password"] {
     color: var(--text-primary) !important;
     -webkit-text-fill-color: var(--text-primary) !important;
 }
+/* Password reveal eye button */
+[data-baseweb="input"] [data-testid="InputPasswordHide"],
+[data-baseweb="input"] [data-testid="InputPasswordShow"],
+[data-baseweb="base-input"] button[aria-label*="assword"],
+div[data-baseweb="input"] button,
+div[data-baseweb="base-input"] button {
+    color: #1a1a2e !important;
+    background: transparent !important;
+    opacity: 1 !important;
+}
+[data-baseweb="input"] button svg,
+[data-baseweb="base-input"] button svg,
+div[data-baseweb="input"] button svg path,
+div[data-baseweb="base-input"] button svg path {
+    fill: #1a1a2e !important;
+    stroke: #1a1a2e !important;
+    opacity: 1 !important;
+}
 /* Placeholder text */
 [data-testid="stTextInput"] input::placeholder,
 input[type="password"]::placeholder,
@@ -3652,33 +3670,52 @@ def upload_page():
                 )
 
             if test_query_btn and vt_key:
+                import time as _time
+                _MAX_RETRIES = 4
+                _RETRY_DELAYS = [2, 5, 10, 20]  # seconds between retries
+                _vt_result = None
                 with st.spinner("Querying VirusTotal…"):
-                    try:
-                        _vt_resp = requests.get(
-                            "https://www.virustotal.com/api/v3/intelligence/search",
-                            headers={"x-apikey": vt_key},
-                            params={"query": _final_vt_query, "limit": 20},
-                            timeout=15,
-                        )
-                        if _vt_resp.status_code == 200:
-                            _vt_data = _vt_resp.json()
-                            _vt_items = _vt_data.get("data", [])
-                            _vt_meta = _vt_data.get("meta", {})
-                            _vt_total = _vt_meta.get("total_hits", len(_vt_items))
-                            st.session_state["fl_vt_test_result"] = {
-                                "ok": True,
-                                "total": _vt_total,
-                                "items": _vt_items[:10],
-                                "query": _final_vt_query,
-                            }
-                        elif _vt_resp.status_code == 401:
-                            st.session_state["fl_vt_test_result"] = {"ok": False, "error": "Invalid API key (401)"}
-                        elif _vt_resp.status_code == 403:
-                            st.session_state["fl_vt_test_result"] = {"ok": False, "error": "API key lacks Intelligence access (403)"}
-                        else:
-                            st.session_state["fl_vt_test_result"] = {"ok": False, "error": f"VT returned HTTP {_vt_resp.status_code}"}
-                    except Exception as _e:
-                        st.session_state["fl_vt_test_result"] = {"ok": False, "error": str(_e)}
+                    for _attempt in range(_MAX_RETRIES):
+                        try:
+                            _vt_resp = requests.get(
+                                "https://www.virustotal.com/api/v3/intelligence/search",
+                                headers={"x-apikey": vt_key},
+                                params={"query": _final_vt_query, "limit": 20},
+                                timeout=20,
+                            )
+                            if _vt_resp.status_code == 200:
+                                _vt_data = _vt_resp.json()
+                                _vt_items = _vt_data.get("data", [])
+                                _vt_meta = _vt_data.get("meta", {})
+                                _vt_total = _vt_meta.get("total_hits", len(_vt_items))
+                                _vt_result = {
+                                    "ok": True,
+                                    "total": _vt_total,
+                                    "items": _vt_items[:10],
+                                    "query": _final_vt_query,
+                                }
+                                break
+                            elif _vt_resp.status_code == 429:
+                                # Rate limited — wait and retry
+                                _retry_after = int(_vt_resp.headers.get("Retry-After", _RETRY_DELAYS[_attempt]))
+                                if _attempt < _MAX_RETRIES - 1:
+                                    _time.sleep(_retry_after)
+                                    continue
+                                else:
+                                    _vt_result = {"ok": False, "error": "VT rate limit (429) — please wait 60 seconds and try again. Your key may have a low Intelligence Search quota."}
+                            elif _vt_resp.status_code == 401:
+                                _vt_result = {"ok": False, "error": "Invalid API key (401) — check your VT key"}
+                                break
+                            elif _vt_resp.status_code == 403:
+                                _vt_result = {"ok": False, "error": "API key lacks VT Intelligence access (403) — Intelligence Search requires a premium VT subscription"}
+                                break
+                            else:
+                                _vt_result = {"ok": False, "error": f"VT returned HTTP {_vt_resp.status_code}: {_vt_resp.text[:200]}"}
+                                break
+                        except Exception as _e:
+                            _vt_result = {"ok": False, "error": str(_e)}
+                            break
+                st.session_state["fl_vt_test_result"] = _vt_result
                 st.rerun()
 
             _vt_test = st.session_state.get("fl_vt_test_result")
@@ -3733,7 +3770,33 @@ def upload_page():
                     else:
                         st.markdown('</div>', unsafe_allow_html=True)
                 else:
-                    st.error(f"Query failed: {_vt_test['error']}")
+                    _err_msg = _vt_test['error']
+                    _is_429 = "429" in _err_msg
+                    _is_403 = "403" in _err_msg
+                    if _is_429:
+                        st.markdown(
+                            '<div style="background:#FEF3C7;border:1px solid #FCD34D;border-radius:8px;padding:0.75rem 1rem;">'
+                            '<b style="color:#92400E;">Rate limited by VirusTotal (429)</b><br>'
+                            '<span style="font-size:0.83rem;color:#78350F;">'
+                            'VT Intelligence Search has a strict per-minute quota. '
+                            'The query is correct — wait ~60 seconds and try again. '
+                            'If this keeps happening, your API key may have a low Intelligence Search allowance.'
+                            '</span></div>',
+                            unsafe_allow_html=True,
+                        )
+                    elif _is_403:
+                        st.markdown(
+                            '<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:0.75rem 1rem;">'
+                            '<b style="color:#991B1B;">Intelligence Search not available (403)</b><br>'
+                            '<span style="font-size:0.83rem;color:#7F1D1D;">'
+                            'VT Intelligence Search requires a VirusTotal Premium / Enterprise subscription. '
+                            'Your current API key does not have access to this feature. '
+                            'The query will still be passed to the automation notebook.'
+                            '</span></div>',
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.error(f"Query failed: {_err_msg}")
 
             # ── Section 3: Repository ─────────────────────────────────────────
             st.markdown(
@@ -4353,27 +4416,51 @@ def upload_page():
         run_done = st.session_state.get("release_run_done", False)
 
         if not run_id:
-            # ── Upload notebook UI ────────────────────────────────────────────
-            st.markdown(
-                f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
-                f'padding:0.75rem 1rem;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;">'
-                f'<span style="color:var(--purple-accent);width:18px;height:18px;flex-shrink:0;margin-top:1px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
-                f'<div style="font-size:0.88rem;color:var(--text-secondary);">'
-                f'<b style="color:var(--purple-accent);">Upload automation notebooks (.ipynb)</b><br>'
-                f'You can upload <b>multiple notebooks</b> — they will run in order. '
-                f'Rule files will be available as relative paths inside <code>rules/</code> (e.g. <code>rules/my_rule.yar</code>).'
-                f'</div></div>',
-                unsafe_allow_html=True,
-            )
+            # ── Determine notebook source ─────────────────────────────────────
+            # For Fileless: notebooks were already uploaded in the pre-flight
+            # config on Step 2. Reuse them instead of forcing a re-upload.
+            _preloaded_nbs = []
+            if is_fileless:
+                _preloaded_nbs = st.session_state.get("fileless_config", {}).get("nb_files", [])
 
-            nb_files = st.file_uploader(
-                "Automation notebooks (.ipynb)",
-                type=["ipynb"],
-                accept_multiple_files=True,
-                key="nb_upload",
-                help="Upload one or more Jupyter notebooks to run sequentially",
-            )
+            if _preloaded_nbs:
+                # Show pre-loaded notebooks summary banner
+                _nb_names = ", ".join(n for n, _ in _preloaded_nbs)
+                st.markdown(
+                    f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
+                    f'padding:0.75rem 1rem;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;">'
+                    f'<span style="color:var(--purple-accent);width:18px;height:18px;flex-shrink:0;margin-top:1px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
+                    f'<div style="font-size:0.88rem;color:var(--text-secondary);">'
+                    f'<b style="color:var(--purple-accent);">Notebooks ready from pre-flight config</b><br>'
+                    f'<span style="font-family:JetBrains Mono,monospace;font-size:0.82rem;">{_nb_names}</span><br>'
+                    f'<span style="font-size:0.8rem;color:var(--text-muted);">'
+                    f'{len(_preloaded_nbs)} notebook{"s" if len(_preloaded_nbs)>1 else ""} will run in order with all Fileless env vars injected.</span>'
+                    f'</div></div>',
+                    unsafe_allow_html=True,
+                )
+                nb_files = None  # not using the uploader widget
+            else:
+                # ── Upload notebook UI ────────────────────────────────────────
+                st.markdown(
+                    f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
+                    f'padding:0.75rem 1rem;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;">'
+                    f'<span style="color:var(--purple-accent);width:18px;height:18px;flex-shrink:0;margin-top:1px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
+                    f'<div style="font-size:0.88rem;color:var(--text-secondary);">'
+                    f'<b style="color:var(--purple-accent);">Upload automation notebooks (.ipynb)</b><br>'
+                    f'You can upload <b>multiple notebooks</b> — they will run in order. '
+                    f'Rule files will be available as relative paths inside <code>rules/</code> (e.g. <code>rules/my_rule.yar</code>).'
+                    f'</div></div>',
+                    unsafe_allow_html=True,
+                )
+                nb_files = st.file_uploader(
+                    "Automation notebooks (.ipynb)",
+                    type=["ipynb"],
+                    accept_multiple_files=True,
+                    key="nb_upload",
+                    help="Upload one or more Jupyter notebooks to run sequentially",
+                )
 
+            _has_nbs = bool(_preloaded_nbs or nb_files)
             col_run, col_back, col_skip = st.columns([3, 1, 2])
             with col_back:
                 if st.button("← Back", key="back_nb", use_container_width=True):
@@ -4384,26 +4471,31 @@ def upload_page():
                     st.session_state["release_step"] = "configure"
                     st.rerun()
             with col_run:
+                _nb_label_count = len(_preloaded_nbs) if _preloaded_nbs else (len(nb_files) if nb_files else 0)
                 run_btn = st.button(
-                    f"Run {'Notebooks' if nb_files and len(nb_files) > 1 else 'Notebook'}",
+                    f"Run {'Notebooks' if _nb_label_count > 1 else 'Notebook'}",
                     type="primary",
                     use_container_width=True,
-                    disabled=not nb_files,
+                    disabled=not _has_nbs,
                     key="run_nb_btn",
                 )
 
-            if run_btn and nb_files:
+            if run_btn and _has_nbs:
+                # Use pre-loaded notebooks (Fileless pre-flight) or freshly uploaded ones
+                if _preloaded_nbs:
+                    _nb_tuples = _preloaded_nbs
+                else:
+                    _nb_tuples = [(f.name, f.getvalue()) for f in nb_files]
+
                 rule_files = st.session_state.get("release_rule_files", [])
                 with st.spinner("Submitting notebook execution…"):
-                    st.session_state["release_nb_queue"] = [
-                        (f.name, f.getvalue()) for f in nb_files
-                    ]
+                    st.session_state["release_nb_queue"] = _nb_tuples
                     st.session_state["release_nb_index"] = 0
                     st.session_state["release_nb_all_outputs"] = []
 
-                    first_nb = nb_files[0]
+                    first_nb_name, first_nb_bytes = _nb_tuples[0]
                     files_payload = [
-                        ("notebook", (first_nb.name, first_nb.getvalue(), "application/octet-stream")),
+                        ("notebook", (first_nb_name, first_nb_bytes, "application/octet-stream")),
                     ]
                     for fname, fbytes in rule_files:
                         files_payload.append(("rules", (fname, fbytes, "application/octet-stream")))
