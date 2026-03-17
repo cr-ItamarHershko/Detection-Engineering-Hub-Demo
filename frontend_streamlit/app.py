@@ -3436,6 +3436,10 @@ def upload_page():
     # Steps: "pick_engine" → "upload_rules" → "run_notebook" → "configure" → done
     step = st.session_state.get("release_step", "pick_engine")
     sel_group = st.session_state.get("release_engine_group")  # dict from _group_engines
+    # is_fileless must be available in all steps (not just upload_rules)
+    is_fileless = bool(sel_group and any(
+        e["name"].upper() == "FILELESS" for e in sel_group.get("engines", [])
+    ))
 
     # ── Step 1: Engine picker ─────────────────────────────────────────────────
     if step == "pick_engine":
@@ -3516,7 +3520,6 @@ def upload_page():
     # ── Step 2: Upload Rules ──────────────────────────────────────────────────
     if step == "upload_rules":
         has_parsed = st.session_state.get("parse_result") is not None
-        is_fileless = any(e["name"].upper() == "FILELESS" for e in sel_group.get("engines", []))
 
         st.markdown(build_stepper([
             ("Select Engine", "done"),
@@ -3569,17 +3572,63 @@ def upload_page():
                 'text-transform:uppercase;letter-spacing:0.06em;margin:0.25rem 0 0.5rem;">Notebook</div>',
                 unsafe_allow_html=True,
             )
-            nb_files_fileless = st.file_uploader(
-                "Automation notebook(s) (.ipynb)",
-                type=["ipynb"],
-                accept_multiple_files=True,
-                key="fl_nb_upload",
-                help="Upload the Fileless automation notebook. You can upload multiple — they run in order.",
+
+            import os as _os2
+            _BUNDLED_NB = _os2.path.join(
+                _os2.path.dirname(_os2.path.dirname(_os2.path.abspath(__file__))),
+                "adv_fileless_automation.ipynb",
             )
-            if nb_files_fileless:
-                st.session_state.setdefault("fileless_config", {})["nb_files"] = [
-                    (f.name, f.getvalue()) for f in nb_files_fileless
-                ]
+            _has_bundled = _os2.path.isfile(_BUNDLED_NB)
+
+            # If no custom notebook uploaded yet, show bundled as auto-selected
+            _existing_nbs = fl_cfg.get("nb_files", [])
+            _override_nb = st.session_state.get("fl_nb_override_mode", False)
+
+            if _has_bundled and not _override_nb:
+                _bundled_kb = _os2.path.getsize(_BUNDLED_NB) / 1024
+                st.markdown(
+                    f'<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;'
+                    f'padding:0.65rem 1rem;margin-bottom:0.4rem;display:flex;align-items:center;gap:10px;">'
+                    f'<span style="color:#16A34A;font-size:1.1rem;flex-shrink:0;">✓</span>'
+                    f'<div style="flex:1;min-width:0;">'
+                    f'<span style="font-weight:600;color:#15803D;font-size:0.87rem;">Bundled automation selected</span>'
+                    f'<span style="font-family:JetBrains Mono,monospace;font-size:0.81rem;color:var(--text-primary);'
+                    f'margin-left:10px;">adv_fileless_automation.ipynb</span>'
+                    f'<span style="background:#DCFCE7;color:#166534;border:1px solid #BBF7D0;'
+                    f'border-radius:4px;padding:1px 7px;font-size:0.72rem;font-weight:600;margin-left:6px;">'
+                    f'{_bundled_kb:.0f} KB</span>'
+                    f'</div></div>',
+                    unsafe_allow_html=True,
+                )
+                # Clear any previously stored nb_files so Step 3 uses bundled
+                st.session_state.setdefault("fileless_config", {})["nb_files"] = []
+                if st.checkbox("Upload a different notebook instead", key="fl_nb_override_mode",
+                               help="Replace the bundled automation with your own .ipynb file(s)"):
+                    st.rerun()
+                nb_files_fileless = None
+            else:
+                if _override_nb:
+                    st.markdown(
+                        '<div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.3rem;">'
+                        'Uploading a custom notebook. '
+                        '<i>Uncheck "Upload a different notebook" to go back to the bundled automation.</i>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+                    if not st.checkbox("Upload a different notebook instead", value=True,
+                                       key="fl_nb_override_mode"):
+                        st.rerun()
+                nb_files_fileless = st.file_uploader(
+                    "Automation notebook(s) (.ipynb)",
+                    type=["ipynb"],
+                    accept_multiple_files=True,
+                    key="fl_nb_upload",
+                    help="Upload the Fileless automation notebook. You can upload multiple — they run in order.",
+                )
+                if nb_files_fileless:
+                    st.session_state.setdefault("fileless_config", {})["nb_files"] = [
+                        (f.name, f.getvalue()) for f in nb_files_fileless
+                    ]
 
             # ── Section 2: API Keys ───────────────────────────────────────────
             st.markdown(
@@ -4416,31 +4465,98 @@ def upload_page():
         run_done = st.session_state.get("release_run_done", False)
 
         if not run_id:
-            # ── Determine notebook source ─────────────────────────────────────
-            # For Fileless: notebooks were already uploaded in the pre-flight
-            # config on Step 2. Reuse them instead of forcing a re-upload.
-            _preloaded_nbs = []
-            if is_fileless:
-                _preloaded_nbs = st.session_state.get("fileless_config", {}).get("nb_files", [])
+            import os as _os
 
-            if _preloaded_nbs:
-                # Show pre-loaded notebooks summary banner
-                _nb_names = ", ".join(n for n, _ in _preloaded_nbs)
-                st.markdown(
-                    f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
-                    f'padding:0.75rem 1rem;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;">'
-                    f'<span style="color:var(--purple-accent);width:18px;height:18px;flex-shrink:0;margin-top:1px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
-                    f'<div style="font-size:0.88rem;color:var(--text-secondary);">'
-                    f'<b style="color:var(--purple-accent);">Notebooks ready from pre-flight config</b><br>'
-                    f'<span style="font-family:JetBrains Mono,monospace;font-size:0.82rem;">{_nb_names}</span><br>'
-                    f'<span style="font-size:0.8rem;color:var(--text-muted);">'
-                    f'{len(_preloaded_nbs)} notebook{"s" if len(_preloaded_nbs)>1 else ""} will run in order with all Fileless env vars injected.</span>'
-                    f'</div></div>',
-                    unsafe_allow_html=True,
-                )
-                nb_files = None  # not using the uploader widget
+            # ── Bundled notebook path (shipped with repo) ─────────────────────
+            _BUNDLED_NB_PATH = _os.path.join(
+                _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                "adv_fileless_automation.ipynb",
+            )
+            _bundled_nb_exists = _os.path.isfile(_BUNDLED_NB_PATH)
+
+            # ── Determine notebook source (priority: pre-flight > bundled > upload) ──
+            # Pre-flight notebooks uploaded in Step 2 (highest priority)
+            _preflight_nbs = st.session_state.get("fileless_config", {}).get("nb_files", []) if is_fileless else []
+
+            # Toggle to switch away from auto-selected source
+            _use_custom = st.session_state.get("fl_nb_use_custom", False)
+
+            # ── Source banner + switch toggle ─────────────────────────────────
+            if is_fileless:
+                if _preflight_nbs and not _use_custom:
+                    # Notebooks from pre-flight config
+                    _nb_names = ", ".join(n for n, _ in _preflight_nbs)
+                    st.markdown(
+                        f'<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;'
+                        f'padding:0.75rem 1rem;margin-bottom:0.5rem;display:flex;align-items:flex-start;gap:10px;">'
+                        f'<span style="color:#16A34A;font-size:1rem;">✓</span>'
+                        f'<div style="font-size:0.88rem;color:var(--text-secondary);flex:1;">'
+                        f'<b style="color:#15803D;">Notebooks loaded from pre-flight config</b><br>'
+                        f'<span style="font-family:JetBrains Mono,monospace;font-size:0.82rem;color:var(--text-primary);">{_nb_names}</span><br>'
+                        f'<span style="font-size:0.79rem;color:var(--text-muted);">{len(_preflight_nbs)} notebook{"s" if len(_preflight_nbs)>1 else ""} · all Fileless env vars injected</span>'
+                        f'</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                    if st.checkbox("Use a different notebook instead", key="fl_nb_use_custom",
+                                   help="Override with a custom upload or the bundled automation"):
+                        st.rerun()
+                    _active_nbs = _preflight_nbs
+                    nb_files = None
+
+                elif _bundled_nb_exists and not _use_custom:
+                    # Auto-load the bundled adv_fileless_automation.ipynb
+                    _bundled_bytes = open(_BUNDLED_NB_PATH, "rb").read()
+                    _bundled_size_kb = len(_bundled_bytes) / 1024
+                    _active_nbs = [("adv_fileless_automation.ipynb", _bundled_bytes)]
+                    nb_files = None
+                    st.markdown(
+                        f'<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;'
+                        f'padding:0.75rem 1rem;margin-bottom:0.5rem;display:flex;align-items:flex-start;gap:10px;">'
+                        f'<span style="color:#16A34A;font-size:1rem;">✓</span>'
+                        f'<div style="font-size:0.88rem;color:var(--text-secondary);flex:1;">'
+                        f'<b style="color:#15803D;">Bundled Fileless automation loaded automatically</b><br>'
+                        f'<span style="font-family:JetBrains Mono,monospace;font-size:0.82rem;color:var(--text-primary);">adv_fileless_automation.ipynb</span>'
+                        f'<span style="background:var(--sprint-bg);color:var(--sprint-accent);border:1px solid var(--sprint-border);'
+                        f'border-radius:4px;padding:1px 7px;font-size:0.72rem;font-weight:600;margin-left:8px;">'
+                        f'{_bundled_size_kb:.0f} KB</span><br>'
+                        f'<span style="font-size:0.79rem;color:var(--text-muted);">All Fileless env vars from the pre-flight form will be injected</span>'
+                        f'</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                    if st.checkbox("Use a different notebook instead", key="fl_nb_use_custom",
+                                   help="Upload a custom notebook to run instead of the bundled one"):
+                        st.rerun()
+
+                else:
+                    # Custom upload mode (user opted out of auto-select, or no bundled file)
+                    _active_nbs = []
+                    if _use_custom:
+                        st.markdown(
+                            f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
+                            f'padding:0.6rem 1rem;margin-bottom:0.5rem;font-size:0.85rem;color:var(--text-secondary);">'
+                            f'<b style="color:var(--purple-accent);">Custom notebook mode</b> — '
+                            f'upload your own <code>.ipynb</code> file(s). All Fileless env vars will still be injected.'
+                            f'<span style="margin-left:8px;font-size:0.78rem;color:var(--text-muted);">'
+                            f'(uncheck "Use a different notebook" above to go back to the bundled automation)</span>'
+                            f'</div>',
+                            unsafe_allow_html=True,
+                        )
+                        # Show the checkbox again so user can uncheck it
+                        if not st.checkbox("Use a different notebook instead", value=True, key="fl_nb_use_custom"):
+                            st.rerun()
+                    else:
+                        st.info("No bundled Fileless notebook found on this server. Upload one below.")
+
+                    nb_files = st.file_uploader(
+                        "Automation notebooks (.ipynb)",
+                        type=["ipynb"],
+                        accept_multiple_files=True,
+                        key="nb_upload",
+                        help="Upload one or more Jupyter notebooks to run sequentially",
+                    )
             else:
-                # ── Upload notebook UI ────────────────────────────────────────
+                # Non-Fileless engines: standard upload UI
+                _active_nbs = []
                 st.markdown(
                     f'<div style="background:var(--purple-bg);border:1px solid var(--purple-border);border-radius:8px;'
                     f'padding:0.75rem 1rem;margin-bottom:1rem;display:flex;align-items:flex-start;gap:10px;">'
@@ -4460,7 +4576,7 @@ def upload_page():
                     help="Upload one or more Jupyter notebooks to run sequentially",
                 )
 
-            _has_nbs = bool(_preloaded_nbs or nb_files)
+            _has_nbs = bool(_active_nbs or nb_files)
             col_run, col_back, col_skip = st.columns([3, 1, 2])
             with col_back:
                 if st.button("← Back", key="back_nb", use_container_width=True):
@@ -4471,7 +4587,7 @@ def upload_page():
                     st.session_state["release_step"] = "configure"
                     st.rerun()
             with col_run:
-                _nb_label_count = len(_preloaded_nbs) if _preloaded_nbs else (len(nb_files) if nb_files else 0)
+                _nb_label_count = len(_active_nbs) if _active_nbs else (len(nb_files) if nb_files else 0)
                 run_btn = st.button(
                     f"Run {'Notebooks' if _nb_label_count > 1 else 'Notebook'}",
                     type="primary",
@@ -4481,9 +4597,9 @@ def upload_page():
                 )
 
             if run_btn and _has_nbs:
-                # Use pre-loaded notebooks (Fileless pre-flight) or freshly uploaded ones
-                if _preloaded_nbs:
-                    _nb_tuples = _preloaded_nbs
+                # Priority: active (bundled/pre-flight) → freshly uploaded
+                if _active_nbs:
+                    _nb_tuples = _active_nbs
                 else:
                     _nb_tuples = [(f.name, f.getvalue()) for f in nb_files]
 
