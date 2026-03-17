@@ -22,6 +22,9 @@ uploads/
 playwright-mcp-config.json
 .claude/
 
+# Notebook files with potentially hardcoded secrets
+*.ipynb
+
 # pip packages accidentally installed into backend/ directory
 backend/*.py
 backend/bin/

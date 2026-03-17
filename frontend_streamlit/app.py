@@ -3498,6 +3498,7 @@ def upload_page():
     # ── Step 2: Upload Rules ──────────────────────────────────────────────────
     if step == "upload_rules":
         has_parsed = st.session_state.get("parse_result") is not None
+        is_fileless = any(e["name"].upper() == "FILELESS" for e in sel_group.get("engines", []))
 
         st.markdown(build_stepper([
             ("Select Engine", "done"),
@@ -3525,22 +3526,380 @@ def upload_page():
             f'</div>', unsafe_allow_html=True,
         )
 
+        # ── Fileless-specific pre-flight config ───────────────────────────────
+        if is_fileless:
+            fl_cfg = st.session_state.get("fileless_config", {})
+
+            st.markdown(
+                f'<div style="background:#FFFFFF;border:1px solid var(--border-default);'
+                f'border-radius:10px;padding:1.25rem 1.4rem;margin-bottom:1.25rem;">'
+                f'<div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;">'
+                f'<span style="color:var(--purple-accent);width:18px;height:18px;display:inline-flex;">{ICON_NOTEBOOK}</span>'
+                f'<span style="font-weight:700;font-size:0.97rem;color:var(--text-primary);">Fileless Automation — Required Inputs</span>'
+                f'<span style="background:var(--sprint-bg);color:var(--sprint-accent);border:1px solid var(--sprint-border);'
+                f'border-radius:4px;padding:1px 8px;font-size:0.72rem;font-weight:600;margin-left:4px;">9-phase pipeline</span>'
+                f'</div>'
+                f'<div style="font-size:0.83rem;color:var(--text-muted);line-height:1.6;">'
+                f'Fill in all required fields before running the notebook. These values will be injected as environment variables into the notebook kernel.'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+
+            # ── Section 1: Notebook ───────────────────────────────────────────
+            st.markdown(
+                '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
+                'text-transform:uppercase;letter-spacing:0.06em;margin:0.25rem 0 0.5rem;">Notebook</div>',
+                unsafe_allow_html=True,
+            )
+            nb_files_fileless = st.file_uploader(
+                "Automation notebook(s) (.ipynb)",
+                type=["ipynb"],
+                accept_multiple_files=True,
+                key="fl_nb_upload",
+                help="Upload the Fileless automation notebook. You can upload multiple — they run in order.",
+            )
+            if nb_files_fileless:
+                st.session_state.setdefault("fileless_config", {})["nb_files"] = [
+                    (f.name, f.getvalue()) for f in nb_files_fileless
+                ]
+
+            # ── Section 2: API Keys ───────────────────────────────────────────
+            st.markdown(
+                '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">API Keys</div>',
+                unsafe_allow_html=True,
+            )
+            col_vt, col_gh = st.columns(2)
+            with col_vt:
+                vt_key = st.text_input(
+                    "VirusTotal API Key",
+                    value=fl_cfg.get("vt_api_key", st.session_state.get("vt_api_key", "")),
+                    type="password",
+                    key="fl_vt_key",
+                    help="Used in Phase 1 to fetch .ps1 files from VirusTotal",
+                    placeholder="Your VT API key…",
+                )
+            with col_gh:
+                gh_token = st.text_input(
+                    "GitHub Token",
+                    value=fl_cfg.get("gh_token", ""),
+                    type="password",
+                    key="fl_gh_token",
+                    help="Used in Phase 1 to clone the Fileless GitHub repo",
+                    placeholder="ghp_xxxxxxxxxxxx",
+                )
+
+            # ── Section 2b: VirusTotal Query ──────────────────────────────────
+            st.markdown(
+                '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">VirusTotal Query</div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                '<div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.75rem;line-height:1.6;">'
+                'The query searches VT for PowerShell files containing <code>function Invoke-</code>. '
+                'The only value you normally change is the <b>date</b> — the rest is hardcoded. '
+                'You can also override the full query if needed.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+            from datetime import date as _date, timedelta as _timedelta
+            _default_date = fl_cfg.get("vt_query_date") or (_date.today() - _timedelta(days=30)).strftime("%Y-%m-%d")
+            _base_query_template = 'content:"function Invoke-" type:powershell p:10+ fs:{date}+ size:200kb-'
+
+            col_date, col_test = st.columns([2, 1])
+            with col_date:
+                vt_query_date = st.date_input(
+                    "From date (fs: filter)",
+                    value=_date.fromisoformat(_default_date),
+                    key="fl_vt_date",
+                    help="The 'fs:' (first submission) date filter. Files submitted to VT on or after this date.",
+                    min_value=_date(2020, 1, 1),
+                    max_value=_date.today(),
+                )
+            _built_query = _base_query_template.format(date=vt_query_date.strftime("%Y-%m-%d"))
+
+            # Live preview of the built query
+            st.markdown(
+                f'<div style="background:#F8F7FF;border:1px solid var(--purple-border);border-radius:8px;'
+                f'padding:0.55rem 0.9rem;margin:0.5rem 0;display:flex;align-items:center;gap:8px;">'
+                f'<span style="font-size:0.75rem;font-weight:600;color:var(--text-dim);white-space:nowrap;">Built query:</span>'
+                f'<code style="font-size:0.78rem;color:var(--sprint-accent);flex:1;word-break:break-all;">{_built_query}</code>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+            # Full query override
+            vt_query_override = st.text_input(
+                "Override full query (optional)",
+                value=fl_cfg.get("vt_query_override", ""),
+                key="fl_vt_query_override",
+                placeholder="Leave blank to use the built query above, or paste a custom VT query here",
+                help="If filled, this completely replaces the built query. Useful for one-off custom searches.",
+            )
+            _final_vt_query = vt_query_override.strip() if vt_query_override.strip() else _built_query
+
+            # ── Test Query button ──────────────────────────────────────────────
+            with col_test:
+                st.markdown('<div style="height:1.75rem"></div>', unsafe_allow_html=True)
+                test_query_btn = st.button(
+                    "Test Query",
+                    key="fl_test_vt_query",
+                    use_container_width=True,
+                    help="Run the query against VT and show a preview of matches",
+                    disabled=not vt_key,
+                )
+
+            if test_query_btn and vt_key:
+                with st.spinner("Querying VirusTotal…"):
+                    try:
+                        _vt_resp = requests.get(
+                            "https://www.virustotal.com/api/v3/intelligence/search",
+                            headers={"x-apikey": vt_key},
+                            params={"query": _final_vt_query, "limit": 20},
+                            timeout=15,
+                        )
+                        if _vt_resp.status_code == 200:
+                            _vt_data = _vt_resp.json()
+                            _vt_items = _vt_data.get("data", [])
+                            _vt_meta = _vt_data.get("meta", {})
+                            _vt_total = _vt_meta.get("total_hits", len(_vt_items))
+                            st.session_state["fl_vt_test_result"] = {
+                                "ok": True,
+                                "total": _vt_total,
+                                "items": _vt_items[:10],
+                                "query": _final_vt_query,
+                            }
+                        elif _vt_resp.status_code == 401:
+                            st.session_state["fl_vt_test_result"] = {"ok": False, "error": "Invalid API key (401)"}
+                        elif _vt_resp.status_code == 403:
+                            st.session_state["fl_vt_test_result"] = {"ok": False, "error": "API key lacks Intelligence access (403)"}
+                        else:
+                            st.session_state["fl_vt_test_result"] = {"ok": False, "error": f"VT returned HTTP {_vt_resp.status_code}"}
+                    except Exception as _e:
+                        st.session_state["fl_vt_test_result"] = {"ok": False, "error": str(_e)}
+                st.rerun()
+
+            _vt_test = st.session_state.get("fl_vt_test_result")
+            if _vt_test:
+                if _vt_test.get("ok"):
+                    _total = _vt_test["total"]
+                    _items = _vt_test["items"]
+                    _color = "var(--green-accent)" if _total > 0 else "var(--amber-accent)"
+                    st.markdown(
+                        f'<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;'
+                        f'padding:0.75rem 1rem;margin:0.5rem 0;">'
+                        f'<div style="display:flex;align-items:center;gap:8px;margin-bottom:{"0.5rem" if _items else "0"}">'
+                        f'<span style="color:{_color};font-weight:700;font-size:1.1rem;">{_total:,}</span>'
+                        f'<span style="color:#166534;font-size:0.85rem;">files matched</span>'
+                        f'<span style="margin-left:auto;font-size:0.75rem;color:#6B7280;font-family:JetBrains Mono,monospace;">'
+                        f'{_vt_test["query"][:60]}{"…" if len(_vt_test["query"]) > 60 else ""}</span>'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+                    if _items:
+                        rows = ""
+                        for item in _items[:10]:
+                            attrs = item.get("attributes", {})
+                            fname = attrs.get("meaningful_name") or attrs.get("name") or item.get("id", "unknown")
+                            size = attrs.get("size", 0)
+                            size_kb = f"{size/1024:.1f} KB" if size else "—"
+                            detections = attrs.get("last_analysis_stats", {})
+                            malicious = detections.get("malicious", 0)
+                            total_av = sum(detections.values()) if detections else 0
+                            det_color = "var(--red-accent)" if malicious > 5 else ("var(--amber-accent)" if malicious > 0 else "var(--green-accent)")
+                            rows += (
+                                f'<tr>'
+                                f'<td style="padding:6px 10px;font-size:0.78rem;color:var(--text-primary);'
+                                f'font-family:JetBrains Mono,monospace;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'
+                                f'{fname}</td>'
+                                f'<td style="padding:6px 10px;font-size:0.78rem;color:var(--text-muted);text-align:right;">{size_kb}</td>'
+                                f'<td style="padding:6px 10px;font-size:0.78rem;font-weight:600;color:{det_color};text-align:right;">'
+                                f'{malicious}/{total_av}</td>'
+                                f'</tr>'
+                            )
+                        st.markdown(
+                            f'<table style="width:100%;border-collapse:collapse;margin-top:0.25rem;">'
+                            f'<thead><tr style="background:rgba(99,102,241,0.06);">'
+                            f'<th style="padding:6px 10px;font-size:0.72rem;color:var(--text-muted);text-align:left;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Filename</th>'
+                            f'<th style="padding:6px 10px;font-size:0.72rem;color:var(--text-muted);text-align:right;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Size</th>'
+                            f'<th style="padding:6px 10px;font-size:0.72rem;color:var(--text-muted);text-align:right;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Detections</th>'
+                            f'</tr></thead>'
+                            f'<tbody>{rows}</tbody>'
+                            f'</table></div>',
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown('</div>', unsafe_allow_html=True)
+                else:
+                    st.error(f"Query failed: {_vt_test['error']}")
+
+            # ── Section 3: Repository ─────────────────────────────────────────
+            st.markdown(
+                '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">Repository</div>',
+                unsafe_allow_html=True,
+            )
+            col_repo, col_branch = st.columns([3, 1])
+            with col_repo:
+                gh_repo = st.text_input(
+                    "Fileless GitHub Repo URL",
+                    value=fl_cfg.get("gh_repo", ""),
+                    key="fl_gh_repo",
+                    help="The internal Fileless content repo to clone (e.g. https://github.com/org/fileless)",
+                    placeholder="https://github.com/your-org/fileless-repo",
+                )
+            with col_branch:
+                gh_branch = st.text_input(
+                    "Branch",
+                    value=fl_cfg.get("gh_branch", "main"),
+                    key="fl_gh_branch",
+                    placeholder="main",
+                )
+
+            # ── Section 4: Directories ────────────────────────────────────────
+            st.markdown(
+                '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">Directories</div>',
+                unsafe_allow_html=True,
+            )
+            col_benign, col_content = st.columns(2)
+            with col_benign:
+                benign_dir = st.text_input(
+                    "Benign Samples Directory",
+                    value=fl_cfg.get("benign_dir", ""),
+                    key="fl_benign_dir",
+                    help="Full path to the directory containing benign samples for FP validation (Phases 5–6)",
+                    placeholder="/path/to/benign_samples/",
+                )
+            with col_content:
+                content_dir = st.text_input(
+                    "Cybereason Content Directory",
+                    value=fl_cfg.get("content_dir", ""),
+                    key="fl_content_dir",
+                    help="Full path to the Cybereason content saved directory for deployment (Phase 9)",
+                    placeholder="/path/to/cybereason/content/",
+                )
+
+            # ── Section 5: Supplemental files ────────────────────────────────
+            st.markdown(
+                '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">'
+                '.NET Namespaces Folder</div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                '<div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.5rem;">'
+                'The <code>.NET Namespaces And Powershell Functions</code> folder cannot be auto-downloaded. '
+                'Zip it and upload here — it will be extracted into the notebook working directory.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            dotnet_zip = st.file_uploader(
+                ".NET Namespaces folder (.zip)",
+                type=["zip"],
+                key="fl_dotnet_zip",
+                help="Zip the '.NET Namespaces And Powershell Functions' folder and upload it here",
+            )
+            if dotnet_zip:
+                st.session_state.setdefault("fileless_config", {})["dotnet_zip"] = (
+                    dotnet_zip.name, dotnet_zip.getvalue()
+                )
+
+            # ── Section 6: Optional PowerShell function list ──────────────────
+            st.markdown(
+                '<div style="font-weight:700;font-size:0.85rem;color:var(--purple-accent);'
+                'text-transform:uppercase;letter-spacing:0.06em;margin:1rem 0 0.5rem;">'
+                'User-Provided PowerShell Functions <span style="font-weight:400;color:var(--text-dim);'
+                'text-transform:none;letter-spacing:0;">(optional)</span></div>',
+                unsafe_allow_html=True,
+            )
+            ps_functions = st.text_area(
+                "PowerShell function names",
+                value=fl_cfg.get("ps_functions", ""),
+                key="fl_ps_functions",
+                height=100,
+                help="One function name per line. These are added alongside VirusTotal-sourced functions in Phase 2.",
+                placeholder="Invoke-Mimikatz\nInvoke-BloodHound\nInvoke-ReflectivePEInjection",
+                label_visibility="collapsed",
+            )
+
+            # ── Save config to session state ──────────────────────────────────
+            fileless_config_ready = bool(vt_key and gh_token and gh_repo and benign_dir and content_dir)
+            st.session_state["fileless_config"] = {
+                "vt_api_key": vt_key,
+                "vt_query_date": vt_query_date.strftime("%Y-%m-%d"),
+                "vt_query_override": vt_query_override,
+                "vt_final_query": _final_vt_query,
+                "gh_token": gh_token,
+                "gh_repo": gh_repo,
+                "gh_branch": gh_branch or "main",
+                "benign_dir": benign_dir,
+                "content_dir": content_dir,
+                "ps_functions": ps_functions,
+                "dotnet_zip": st.session_state.get("fileless_config", {}).get("dotnet_zip"),
+                "nb_files": st.session_state.get("fileless_config", {}).get("nb_files", []),
+            }
+
+            if not fileless_config_ready:
+                st.markdown(
+                    '<div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;'
+                    'padding:0.6rem 0.9rem;font-size:0.82rem;color:#92400E;margin:0.75rem 0;">'
+                    '<b>Required:</b> VT API key, GitHub token, repo URL, benign samples directory, and Cybereason content directory must all be filled in before continuing.'
+                    '</div>',
+                    unsafe_allow_html=True,
+                )
+
+            st.markdown('<div style="height:0.5rem"></div>', unsafe_allow_html=True)
+            st.divider()
+
+        # ── Rule file upload (optional for Fileless — notebook generates its own) ──
+        upload_label = "Upload seed YARA rules (optional — notebook generates its own)" if is_fileless else "Upload detection rule files"
         uploaded_files = st.file_uploader(
-            "Upload detection rule files",
+            upload_label,
             type=["json", "yar", "yara", "yml", "yaml"],
             accept_multiple_files=True,
             help="Supported: JSON, YARA (.yar/.yara), Sigma (.yml/.yaml)",
         )
 
+        # For Fileless: allow proceeding without rule files (notebook generates them)
         if not uploaded_files:
-            st.markdown(
-                '<div class="empty-state">'
-                '<div class="empty-state-title">Upload rule files to begin</div>'
-                '<div class="empty-state-sub">Drag and drop or click Browse files above</div>'
-                '</div>', unsafe_allow_html=True,
-            )
+            if not is_fileless:
+                st.markdown(
+                    '<div class="empty-state">'
+                    '<div class="empty-state-title">Upload rule files to begin</div>'
+                    '<div class="empty-state-sub">Drag and drop or click Browse files above</div>'
+                    '</div>', unsafe_allow_html=True,
+                )
             if st.button("← Back to Engine Select", key="back_from_rules"):
                 _back("pick_engine")
+
+            # Fileless can continue without rule files
+            if is_fileless:
+                st.markdown('<div style="height:0.25rem"></div>', unsafe_allow_html=True)
+                fl_cfg_now = st.session_state.get("fileless_config", {})
+                nb_ready = bool(fl_cfg_now.get("nb_files"))
+                cfg_ready = bool(fl_cfg_now.get("vt_api_key") and fl_cfg_now.get("gh_token")
+                                 and fl_cfg_now.get("gh_repo") and fl_cfg_now.get("benign_dir")
+                                 and fl_cfg_now.get("content_dir"))
+                if st.button(
+                    "Continue to Run Automation →",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=not (nb_ready and cfg_ready),
+                    help="Fill in all required fields and upload at least one notebook to continue" if not (nb_ready and cfg_ready) else "",
+                    key="fl_continue_no_rules",
+                ):
+                    st.session_state["release_rule_files"] = []
+                    st.session_state["release_uploaded_files_ref"] = []
+                    st.session_state.parse_result = {"files": [], "total_rules": 0}
+                    # Copy notebook queue from fileless config
+                    st.session_state["release_nb_queue"] = fl_cfg_now["nb_files"]
+                    st.session_state["release_nb_index"] = 0
+                    st.session_state["release_nb_all_outputs"] = []
+                    st.session_state["release_step"] = "run_notebook"
+                    st.rerun()
             return
 
         col_parse, col_back = st.columns([3, 1])
@@ -3563,6 +3922,13 @@ def upload_page():
                     st.session_state["release_uploaded_files_ref"] = [
                         (f.name, f.getvalue()) for f in uploaded_files
                     ]
+                    # For Fileless: if notebooks were uploaded in config, copy them to queue
+                    if is_fileless:
+                        fl_cfg_now = st.session_state.get("fileless_config", {})
+                        if fl_cfg_now.get("nb_files"):
+                            st.session_state["release_nb_queue"] = fl_cfg_now["nb_files"]
+                            st.session_state["release_nb_index"] = 0
+                            st.session_state["release_nb_all_outputs"] = []
                     st.rerun()
                 else:
                     st.error(f"Parse failed: {resp.text}")
@@ -4012,8 +4378,6 @@ def upload_page():
             if run_btn and nb_files:
                 rule_files = st.session_state.get("release_rule_files", [])
                 with st.spinner("Submitting notebook execution…"):
-                    # Run notebooks sequentially — chain them as one payload with the first,
-                    # store remaining in session for sequential execution
                     st.session_state["release_nb_queue"] = [
                         (f.name, f.getvalue()) for f in nb_files
                     ]
@@ -4025,9 +4389,29 @@ def upload_page():
                         ("notebook", (first_nb.name, first_nb.getvalue(), "application/octet-stream")),
                     ]
                     for fname, fbytes in rule_files:
-                        files_payload.append(
-                            ("rules", (fname, fbytes, "application/octet-stream"))
-                        )
+                        files_payload.append(("rules", (fname, fbytes, "application/octet-stream")))
+
+                    # Inject Fileless config as env vars + supplemental zips
+                    import json as _json
+                    fl_cfg_run = st.session_state.get("fileless_config", {})
+                    if fl_cfg_run:
+                        env_vars = {}
+                        if fl_cfg_run.get("vt_api_key"):   env_vars["VT_API_KEY"] = fl_cfg_run["vt_api_key"]
+                        if fl_cfg_run.get("gh_token"):     env_vars["GITHUB_TOKEN"] = fl_cfg_run["gh_token"]
+                        if fl_cfg_run.get("gh_repo"):      env_vars["GITHUB_REPO"] = fl_cfg_run["gh_repo"]
+                        if fl_cfg_run.get("gh_branch"):    env_vars["GITHUB_BRANCH"] = fl_cfg_run["gh_branch"]
+                        if fl_cfg_run.get("benign_dir"):   env_vars["BENIGN_SAMPLES_DIR"] = fl_cfg_run["benign_dir"]
+                        if fl_cfg_run.get("content_dir"):   env_vars["CYBEREASON_CONTENT_DIR"] = fl_cfg_run["content_dir"]
+                        if fl_cfg_run.get("ps_functions"):  env_vars["PS_FUNCTIONS_LIST"] = fl_cfg_run["ps_functions"]
+                        if fl_cfg_run.get("vt_final_query"): env_vars["VT_QUERY"] = fl_cfg_run["vt_final_query"]
+                        if env_vars:
+                            files_payload.append(("env_vars", (None, _json.dumps(env_vars), "application/json")))
+                        # Attach .NET Namespaces zip if provided
+                        dotnet_zip = fl_cfg_run.get("dotnet_zip")
+                        if dotnet_zip:
+                            zname, zbytes = dotnet_zip
+                            files_payload.append(("supplemental_zips", (zname, zbytes, "application/zip")))
+
                     resp = api_post("/api/notebook/run", files=files_payload)
                     if resp.ok:
                         data = resp.json()

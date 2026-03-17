@@ -38,8 +38,10 @@ def _strip_ansi(text: str) -> str:
     return re.sub(r'\x1b\[[0-9;]*[mGKHF]', '', text)
 
 
-def _stream_output(run_id: str, notebook_path: str, rules_dir: str):
-    """Execute notebook via papermill Python API; write output to _RUNS[run_id]."""
+def _stream_output(run_id: str, notebook_path: str, rules_dir: str, env_vars: dict | None = None):
+    """Execute notebook via papermill Python API; write output to _RUNS[run_id].
+    env_vars: dict of environment variables to inject into the notebook kernel.
+    """
 
     def _push(line: str):
         with _RUNS_LOCK:
@@ -80,6 +82,15 @@ def _stream_output(run_id: str, notebook_path: str, rules_dir: str):
 
         handler = _PushHandler()
 
+        # Inject env vars into the OS environment before papermill runs
+        # so the notebook kernel inherits them via os.environ
+        _original_env = {}
+        if env_vars:
+            for k, v in env_vars.items():
+                _original_env[k] = os.environ.get(k)
+                os.environ[k] = str(v)
+            _push(f"[HUB] Injected {len(env_vars)} environment variable(s): {', '.join(env_vars.keys())}\n")
+
         pm.execute_notebook(
             notebook_path,
             out_path,
@@ -89,6 +100,13 @@ def _stream_output(run_id: str, notebook_path: str, rules_dir: str):
             report_mode=False,
             kernel_name="python3",
         )
+
+        # Restore original env
+        for k, orig in _original_env.items():
+            if orig is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = orig
         # Parse output notebook for any remaining outputs we might have missed
         if Path(out_path).exists():
             with open(out_path) as f:
@@ -154,6 +172,8 @@ def _stream_output(run_id: str, notebook_path: str, rules_dir: str):
 async def start_notebook_run(
     notebook: UploadFile = File(..., description="The .ipynb notebook to execute"),
     rules: list[UploadFile] = File(default=[], description="Rule files to pass to the notebook"),
+    supplemental_zips: list[UploadFile] = File(default=[], description="Zip archives to extract into working dir"),
+    env_vars: Optional[str] = Form(default=None, description="JSON string of env vars to inject"),
     engine_id: Optional[int] = Form(default=None),
     current_user: User = Depends(get_current_user),
 ):
@@ -178,6 +198,26 @@ async def start_notebook_run(
         with open(os.path.join(rules_dir, rule_file.filename), "wb") as f:
             f.write(rule_content)
 
+    # Extract supplemental zips into the working directory
+    if supplemental_zips:
+        import zipfile as _zipfile
+        import io as _io
+        for zf in supplemental_zips:
+            zip_bytes = await zf.read()
+            try:
+                with _zipfile.ZipFile(_io.BytesIO(zip_bytes)) as zarch:
+                    zarch.extractall(tmp_dir)
+            except Exception as ze:
+                raise HTTPException(400, f"Failed to extract zip '{zf.filename}': {ze}")
+
+    # Parse env vars JSON
+    parsed_env: dict = {}
+    if env_vars:
+        try:
+            parsed_env = json.loads(env_vars)
+        except Exception:
+            raise HTTPException(400, "env_vars must be a valid JSON object string")
+
     with _RUNS_LOCK:
         _RUNS[run_id] = {
             "status": "running",
@@ -189,7 +229,7 @@ async def start_notebook_run(
 
     t = threading.Thread(
         target=_stream_output,
-        args=(run_id, nb_path, rules_dir),
+        args=(run_id, nb_path, rules_dir, parsed_env or None),
         daemon=True,
     )
     t.start()
